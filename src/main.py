@@ -99,6 +99,7 @@ MOD_OPEN_CLAU_SKILLS = "clau-skills"
 MOD_OPEN_CODEX_MCP_CONF = "codex-mcp-conf"
 MOD_OPEN_CODEX_SKILLS = "codex-skills"
 MOD_OPEN_ENV = "env"
+MOD_OPEN_FILE = "file"
 MOD_OPEN_MCP = "mcp"
 MOD_OPEN_PROMPTS_FOLDER = "proms"
 MOD_OPEN_SKILLS = "skills"
@@ -139,6 +140,10 @@ MOD_EDIT_PROMPTS = "proms"
 MOD_EDIT_TO_COMMAND = "to"
 MOD_EDIT_NOTE = "note"
 MOD_EDIT_SSH = "ssh"
+MOD_EDIT_SSH_CONF = "ssh-conf"
+MOD_EDIT_AGY_MCP_CONF = "agy-mcp-conf"
+MOD_EDIT_CODEX_MCP_CONF = "codex-mcp-conf"
+MOD_EDIT_CLAUDE_MCP_CONF = "claude-mcp-conf"
 # git
 MOD_GIT_COMMIT_AND_PUSH = "commit"
 MOD_GIT_DL_FOLDER = "dl-folder"
@@ -422,6 +427,16 @@ def open_ssh_config():
         print(f"\033[91m>>> Lỗi khi khởi chạy Notepad: {e}\033[0m")
         sys.exit(1)
     sys.exit(0)
+
+
+def open_target_file(remaining_args: list[str]):
+    cmd_args = [
+        "python",
+        get_feature_path("open_file.py"),
+    ]
+    cmd_args.extend(remaining_args)
+    result = subprocess.run(cmd_args, check=False)
+    sys.exit(result.returncode)
 
 
 def open_working_vscode(ide_prefix: str, remaining_args: list[str]):
@@ -985,15 +1000,30 @@ def dispatch_command(
 
 
     elif type_included == MOD_TYPE_EDIT:
-        valid_actions = [MOD_EDIT_NOTE, MOD_EDIT_PROMPTS, MOD_EDIT_SSH, MOD_EDIT_TO_COMMAND]
+        valid_actions = [
+            MOD_EDIT_AGY_MCP_CONF,
+            MOD_EDIT_CLAUDE_MCP_CONF,
+            MOD_EDIT_CODEX_MCP_CONF,
+            MOD_EDIT_NOTE,
+            MOD_EDIT_PROMPTS,
+            MOD_EDIT_SSH,
+            MOD_EDIT_SSH_CONF,
+            MOD_EDIT_TO_COMMAND,
+        ]
         if action_included == MOD_EDIT_PROMPTS:
             edit_prompts()
         elif action_included == MOD_EDIT_TO_COMMAND:
             edit_to_command()
         elif action_included == MOD_EDIT_NOTE:
             edit_useful_commands()
-        elif action_included == MOD_EDIT_SSH:
+        elif action_included in (MOD_EDIT_SSH, MOD_EDIT_SSH_CONF):
             open_ssh_config()
+        elif action_included == MOD_EDIT_AGY_MCP_CONF:
+            open_agent_mcp_config("anti")
+        elif action_included == MOD_EDIT_CODEX_MCP_CONF:
+            open_agent_mcp_config("codex")
+        elif action_included in (MOD_EDIT_CLAUDE_MCP_CONF, "clau-mcp-conf"):
+            open_agent_mcp_config("claude")
         elif action_included is None:
             raise MissingActionError(type_included, valid_actions)
         else:
@@ -1226,6 +1256,7 @@ def dispatch_command(
             MOD_OPEN_CODEX_MCP_CONF,
             MOD_OPEN_CODEX_SKILLS,
             MOD_OPEN_ENV,
+            MOD_OPEN_FILE,
             MOD_OPEN_MCP,
             MOD_OPEN_PROMPTS_FOLDER,
             MOD_OPEN_SKILLS,
@@ -1263,6 +1294,8 @@ def dispatch_command(
             open_claude_skills_folder()
         elif clean_action == MOD_OPEN_ENV:
             open_environment_variables_panel()
+        elif clean_action == MOD_OPEN_FILE:
+            open_target_file(remaining_args)
         elif clean_action == MOD_OPEN_VSCODE_WORKSPACE:
             open_vscode_workspaces_in_system_folder()
         elif clean_action == MOD_OPEN_PROMPTS_FOLDER:

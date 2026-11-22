@@ -2,10 +2,11 @@
 # -*- coding: utf-8 -*-
 """
 skill_remove.py - Xóa thư mục Skill:
-- mod skill remove [skill_name]                            : Xóa khỏi kho lưu trữ trung tâm (với xác nhận an toàn).
-- mod skill remove [skill_name] --agent <name|all>         : CHỈ xóa khỏi AI Agent chỉ định (không chạm kho gốc).
-- mod skill remove [skill_name] --include-agent <name|all> : Xóa CẢ HAI (kho lưu trữ trung tâm VÀ AI Agent).
-- Cờ lọc: --filter, -f <on-invocation|off-invocation>      : Chỉ xóa/hiển thị Skill đang BẬT hoặc TẮT tự động gọi.
+- mod skill remove [skill_name]                                : Xóa khỏi kho lưu trữ trung tâm (với xác nhận an toàn).
+- mod skill remove [skill_name] --agent <name|all>             : CHỈ xóa khỏi AI Agent chỉ định (không chạm kho gốc).
+- mod skill remove [skill_name] --include-agent <name|all>     : Xóa CẢ HAI (kho lưu trữ trung tâm VÀ AI Agent).
+- Cờ lọc: --keyword, --key, -k <keyword>                       : Lọc Skill theo từ khóa tên hoặc đường dẫn.
+- Cờ lọc: --filter, -f <on-invocation|off-invocation>          : Chỉ xóa/hiển thị Skill đang BẬT hoặc TẮT tự động gọi.
 - Alias: 'mod skill rm' tương đương 'mod skill remove'.
 """
 
@@ -95,11 +96,22 @@ def is_safe_to_delete(path_to_delete: str, base_root: str) -> bool:
         return False
 
 
+def format_filter_tag(keyword_choice: str | None, filter_choice: str | None) -> str:
+    """Tạo chuỗi nhãn ANSI hiển thị các bộ lọc đang kích hoạt."""
+    tags = []
+    if keyword_choice:
+        tags.append(f"--key '{keyword_choice}'")
+    if filter_choice:
+        tags.append(f"--filter {filter_choice}")
+    return f" {Fore.CYAN}[Đã lọc: {', '.join(tags)}]{Style.RESET_ALL}" if tags else ""
+
+
 def handle_remove_for_single_agent(
     agent_label: str,
     agent_path: str,
     preselected_skill: str | None = None,
     filter_choice: str | None = None,
+    keyword_choice: str | None = None,
 ):
     """Xử lý xóa skill cho một AI Agent cụ thể (CHỈ tác động lên Agent đó)."""
     skills = get_agent_skills(agent_path)
@@ -107,16 +119,26 @@ def handle_remove_for_single_agent(
         print(f"\n{Fore.YELLOW}>>> Không có Skill nào được cài đặt trong {agent_label} ({agent_path}).{Style.RESET_ALL}")
         sys.exit(0)
 
+    if keyword_choice:
+        skills = [s for s in skills if keyword_choice.lower() in s.lower()]
+        if not skills and not preselected_skill:
+            print(f"\n{Fore.YELLOW}ℹ️ Không tìm thấy Skill nào trong {agent_label} chứa từ khóa '--key {keyword_choice}'.{Style.RESET_ALL}")
+            sys.exit(0)
+
     if filter_choice:
         skills = [s for s in skills if get_skill_invocation_state(os.path.join(agent_path, s)) == filter_choice]
-        if not skills:
+        if not skills and not preselected_skill:
             lbl = "BẬT" if filter_choice == "on-invocation" else "TẮT"
-            print(f"\n{Fore.YELLOW}ℹ️ Không tìm thấy Skill nào trong {agent_label} khớp với bộ lọc '--filter {filter_choice}' (không có skill nào đang {lbl}).{Style.RESET_ALL}")
+            kw_msg = f" và từ khóa '--key {keyword_choice}'" if keyword_choice else ""
+            print(f"\n{Fore.YELLOW}ℹ️ Không tìm thấy Skill nào trong {agent_label} khớp với bộ lọc '--filter {filter_choice}' (không có skill nào đang {lbl}{kw_msg}).{Style.RESET_ALL}")
             sys.exit(0)
 
     chosen_skills = []
 
     if preselected_skill:
+        if keyword_choice and keyword_choice.lower() not in preselected_skill.lower():
+            print(f"\n{Fore.YELLOW}⚠️ Bỏ qua Skill '{preselected_skill}' vì không khớp với từ khóa (--key {keyword_choice}).{Style.RESET_ALL}")
+            sys.exit(0)
         for s in skills:
             if s.lower() == preselected_skill.lower():
                 chosen_skills.append(s)
@@ -137,7 +159,7 @@ def handle_remove_for_single_agent(
                 print(f"  [{idx}] {s}")
             sys.exit(1)
     else:
-        filter_tag = f" {Fore.CYAN}[Đã lọc: --filter {filter_choice}]{Style.RESET_ALL}" if filter_choice else ""
+        filter_tag = format_filter_tag(keyword_choice, filter_choice)
         print(f"\n>>> Đang quét thư mục Skills của {Style.BRIGHT}{agent_label}{Style.RESET_ALL} ({agent_path}){filter_tag}...")
         print("\nDanh sách các Skill hiện có:")
         for idx, s in enumerate(skills, 1):
@@ -232,9 +254,13 @@ def handle_remove_for_single_agent(
         print(f"{Fore.CYAN}ℹ️ Kho lưu trữ trung tâm không bị thay đổi.{Style.RESET_ALL}")
 
 
-def handle_remove_for_all_agents(preselected_skill: str | None = None, filter_choice: str | None = None):
+def handle_remove_for_all_agents(
+    preselected_skill: str | None = None,
+    filter_choice: str | None = None,
+    keyword_choice: str | None = None,
+):
     """Xử lý rà soát và xóa các skill trên cả 3 AI Agent (CHỈ tác động lên Agent)."""
-    filter_tag = f" {Fore.CYAN}[Đã lọc: --filter {filter_choice}]{Style.RESET_ALL}" if filter_choice else ""
+    filter_tag = format_filter_tag(keyword_choice, filter_choice)
     print(f"\n>>> Đang rà soát Skill trên cả 3 AI Agent (Antigravity, Codex, Claude Code){filter_tag}...")
 
     agent_skills_map = {}
@@ -265,6 +291,14 @@ def handle_remove_for_all_agents(preselected_skill: str | None = None, filter_ch
         print(f"\n{Fore.GREEN}✅ Không có Skill chung nào giữa các AI Agent (không có skill nào xuất hiện từ 2 agent trở lên).{Style.RESET_ALL}")
         sys.exit(0)
 
+    if keyword_choice:
+        skill_occurrences = [
+            item for item in skill_occurrences if keyword_choice.lower() in item["name"].lower()
+        ]
+        if not skill_occurrences and not preselected_skill:
+            print(f"\n{Fore.YELLOW}ℹ️ Không có Skill chung nào giữa các AI Agent chứa từ khóa '--key {keyword_choice}'.{Style.RESET_ALL}")
+            sys.exit(0)
+
     if filter_choice:
         filtered_occurrences = []
         for item in skill_occurrences:
@@ -274,14 +308,18 @@ def handle_remove_for_all_agents(preselected_skill: str | None = None, filter_ch
                 filtered_occurrences.append(item)
         skill_occurrences = filtered_occurrences
 
-        if not skill_occurrences:
+        if not skill_occurrences and not preselected_skill:
             lbl = "BẬT" if filter_choice == "on-invocation" else "TẮT"
-            print(f"\n{Fore.YELLOW}ℹ️ Không có Skill chung nào giữa các AI Agent khớp với bộ lọc '--filter {filter_choice}' (không có skill nào đang {lbl}).{Style.RESET_ALL}")
+            kw_msg = f" và từ khóa '--key {keyword_choice}'" if keyword_choice else ""
+            print(f"\n{Fore.YELLOW}ℹ️ Không có Skill chung nào giữa các AI Agent khớp với bộ lọc '--filter {filter_choice}' (không có skill nào đang {lbl}{kw_msg}).{Style.RESET_ALL}")
             sys.exit(0)
 
     chosen_items = []
 
     if preselected_skill:
+        if keyword_choice and keyword_choice.lower() not in preselected_skill.lower():
+            print(f"\n{Fore.YELLOW}⚠️ Bỏ qua Skill '{preselected_skill}' vì không khớp với từ khóa (--key {keyword_choice}).{Style.RESET_ALL}")
+            sys.exit(0)
         for item in skill_occurrences:
             if item["name"].lower() == preselected_skill.lower():
                 chosen_items.append(item)
@@ -415,11 +453,12 @@ def handle_remove_for_all_agents(preselected_skill: str | None = None, filter_ch
         print(f"{Fore.CYAN}ℹ️ Kho lưu trữ trung tâm không bị thay đổi.{Style.RESET_ALL}")
 
 
-def handle_remove_for_central_repo(preselected_skill: str | None = None, filter_choice: str | None = None):
-    """
-    Xóa Skill khỏi kho lưu trữ trung tâm SKILLS_FOLDER_PATH (Mode Repo-Only).
-    Yêu cầu bước xác nhận an toàn tuyệt đối trước khi xóa vĩnh viễn.
-    """
+def load_central_repo_skills(
+    preselected_skill: str | None = None,
+    filter_choice: str | None = None,
+    keyword_choice: str | None = None,
+) -> list[str]:
+    """Lấy danh sách skill trong kho chung SKILLS_FOLDER_PATH đã áp dụng bộ lọc --key và --filter."""
     if not os.path.exists(SKILLS_FOLDER_PATH):
         print(f"{Fore.RED}❌ Lỗi: Thư mục kho lưu trữ SKILLs không tồn tại: {SKILLS_FOLDER_PATH}{Style.RESET_ALL}")
         sys.exit(1)
@@ -429,12 +468,33 @@ def handle_remove_for_central_repo(preselected_skill: str | None = None, filter_
         print(f"{Fore.YELLOW}⚠️ Kho lưu trữ rỗng: Chưa có skill nào trong {SKILLS_FOLDER_PATH}.{Style.RESET_ALL}")
         sys.exit(0)
 
+    if keyword_choice:
+        available_skills = [s for s in available_skills if keyword_choice.lower() in s.lower()]
+        if not available_skills and not preselected_skill:
+            print(f"\n{Fore.YELLOW}ℹ️ Không tìm thấy Skill nào trong kho chứa từ khóa '--key {keyword_choice}'.{Style.RESET_ALL}")
+            sys.exit(0)
+
     if filter_choice:
         available_skills = [s for s in available_skills if get_skill_invocation_state(os.path.join(SKILLS_FOLDER_PATH, s)) == filter_choice]
-        if not available_skills:
+        if not available_skills and not preselected_skill:
             lbl = "BẬT" if filter_choice == "on-invocation" else "TẮT"
-            print(f"\n{Fore.YELLOW}ℹ️ Không tìm thấy Skill nào trong kho khớp với bộ lọc '--filter {filter_choice}' (không có skill nào đang {lbl}).{Style.RESET_ALL}")
+            kw_msg = f" và từ khóa '--key {keyword_choice}'" if keyword_choice else ""
+            print(f"\n{Fore.YELLOW}ℹ️ Không tìm thấy Skill nào trong kho khớp với bộ lọc '--filter {filter_choice}' (không có skill nào đang {lbl}{kw_msg}).{Style.RESET_ALL}")
             sys.exit(0)
+
+    return available_skills
+
+
+def handle_remove_for_central_repo(
+    preselected_skill: str | None = None,
+    filter_choice: str | None = None,
+    keyword_choice: str | None = None,
+):
+    """
+    Xóa Skill khỏi kho lưu trữ trung tâm SKILLS_FOLDER_PATH (Mode Repo-Only).
+    Yêu cầu bước xác nhận an toàn tuyệt đối trước khi xóa vĩnh viễn.
+    """
+    available_skills = load_central_repo_skills(preselected_skill, filter_choice, keyword_choice)
 
     chosen_paths = []
 
@@ -446,6 +506,10 @@ def handle_remove_for_central_repo(preselected_skill: str | None = None, filter_
             for idx, s in enumerate(available_skills, 1):
                 print(f"  [{idx}] {s}")
             sys.exit(1)
+        rel_found = os.path.relpath(found, SKILLS_FOLDER_PATH).replace("\\", "/")
+        if keyword_choice and keyword_choice.lower() not in rel_found.lower():
+            print(f"\n{Fore.YELLOW}⚠️ Bỏ qua Skill '{preselected_skill}' vì không khớp với từ khóa (--key {keyword_choice}).{Style.RESET_ALL}")
+            sys.exit(0)
         if filter_choice:
             st = get_skill_invocation_state(found)
             if st != filter_choice:
@@ -455,7 +519,7 @@ def handle_remove_for_central_repo(preselected_skill: str | None = None, filter_
                 sys.exit(0)
         chosen_paths = [found]
     else:
-        filter_tag = f" {Fore.CYAN}[Đã lọc: --filter {filter_choice}]{Style.RESET_ALL}" if filter_choice else ""
+        filter_tag = format_filter_tag(keyword_choice, filter_choice)
         print(f"\n{Fore.RED}=== XÓA SKILL TRONG KHO LƯU TRỮ TRUNG TÂM (REPO-ONLY){filter_tag} ==={Style.RESET_ALL}")
         print(f">>> Kho lưu trữ: {SKILLS_FOLDER_PATH} ({len(available_skills)} skills)")
         print("\nDanh sách các Skill hiện có trong kho:")
@@ -523,7 +587,12 @@ def handle_remove_for_central_repo(preselected_skill: str | None = None, filter_
     print(f"{Fore.CYAN}ℹ️ Các AI Agent không bị thay đổi.{Style.RESET_ALL}\n")
 
 
-def handle_remove_include_agents(include_agent_choice: str, preselected_skill: str | None = None, filter_choice: str | None = None):
+def handle_remove_include_agents(
+    include_agent_choice: str,
+    preselected_skill: str | None = None,
+    filter_choice: str | None = None,
+    keyword_choice: str | None = None,
+):
     """
     Xóa Skill khỏi CẢ KHO LƯU TRỮ TRUNG TÂM lẫn các AI Agent tương ứng (Mode Include-Agent).
     """
@@ -535,21 +604,7 @@ def handle_remove_include_agents(include_agent_choice: str, preselected_skill: s
         print(f"{Fore.RED}❌ Lỗi: Tên AI/LLM '{include_agent_choice}' không hợp lệ.{Style.RESET_ALL}")
         sys.exit(1)
 
-    if not os.path.exists(SKILLS_FOLDER_PATH):
-        print(f"{Fore.RED}❌ Lỗi: Thư mục kho lưu trữ SKILLs không tồn tại: {SKILLS_FOLDER_PATH}{Style.RESET_ALL}")
-        sys.exit(1)
-
-    available_skills = list_skill_folders(SKILLS_FOLDER_PATH)
-    if not available_skills:
-        print(f"{Fore.YELLOW}⚠️ Kho lưu trữ rỗng: Chưa có skill nào trong {SKILLS_FOLDER_PATH}.{Style.RESET_ALL}")
-        sys.exit(0)
-
-    if filter_choice:
-        available_skills = [s for s in available_skills if get_skill_invocation_state(os.path.join(SKILLS_FOLDER_PATH, s)) == filter_choice]
-        if not available_skills:
-            lbl = "BẬT" if filter_choice == "on-invocation" else "TẮT"
-            print(f"\n{Fore.YELLOW}ℹ️ Không tìm thấy Skill nào trong kho khớp với bộ lọc '--filter {filter_choice}' (không có skill nào đang {lbl}).{Style.RESET_ALL}")
-            sys.exit(0)
+    available_skills = load_central_repo_skills(preselected_skill, filter_choice, keyword_choice)
 
     chosen_central_paths = []
 
@@ -558,6 +613,10 @@ def handle_remove_include_agents(include_agent_choice: str, preselected_skill: s
         if not found:
             print(f"{Fore.RED}❌ Lỗi: Không tìm thấy Skill '{preselected_skill}' trong kho lưu trữ {SKILLS_FOLDER_PATH}.{Style.RESET_ALL}")
             sys.exit(1)
+        rel_found = os.path.relpath(found, SKILLS_FOLDER_PATH).replace("\\", "/")
+        if keyword_choice and keyword_choice.lower() not in rel_found.lower():
+            print(f"\n{Fore.YELLOW}⚠️ Bỏ qua Skill '{preselected_skill}' vì không khớp với từ khóa (--key {keyword_choice}).{Style.RESET_ALL}")
+            sys.exit(0)
         if filter_choice:
             st = get_skill_invocation_state(found)
             if st != filter_choice:
@@ -567,7 +626,7 @@ def handle_remove_include_agents(include_agent_choice: str, preselected_skill: s
                 sys.exit(0)
         chosen_central_paths = [found]
     else:
-        filter_tag = f" {Fore.CYAN}[Đã lọc: --filter {filter_choice}]{Style.RESET_ALL}" if filter_choice else ""
+        filter_tag = format_filter_tag(keyword_choice, filter_choice)
         print(f"\n{Fore.RED}=== XÓA SKILL TRONG KHO LƯU TRỮ VÀ CẢ CÁC AI AGENT{filter_tag} ==={Style.RESET_ALL}")
         print(f">>> Kho lưu trữ: {SKILLS_FOLDER_PATH} ({len(available_skills)} skills)")
         print("\nDanh sách các Skill hiện có trong kho:")
@@ -670,16 +729,34 @@ def main():
     ai_choice = None
     include_agent_choice = None
     filter_choice = None
+    keyword_choice = None
     positional_args = []
 
     # Parse arguments:
+    # --keyword, --key, -k <keyword>
     # --filter, -f <on-invocation|off-invocation>
     # --ai, --llm, --agent <name|all>
     # --include-agent, --include-ai, --include-llm <name|all>
     i = 2
     while i < len(sys.argv):
         arg = sys.argv[i]
-        if arg in ("--filter", "-f"):
+        if arg in ("--keyword", "--key", "-k"):
+            if i + 1 < len(sys.argv) and not sys.argv[i + 1].startswith("-"):
+                keyword_choice = sys.argv[i + 1].strip()
+                if not keyword_choice:
+                    print(f"{Fore.RED}❌ Lỗi: Từ khóa không được để trống.{Style.RESET_ALL}")
+                    sys.exit(1)
+                i += 2
+            else:
+                print(f"{Fore.RED}❌ Lỗi: Thiếu từ khóa sau cờ {arg}. (Ví dụ: --key anime, --keyword outside){Style.RESET_ALL}")
+                sys.exit(1)
+        elif arg.startswith(("--keyword=", "--key=", "-k=")):
+            keyword_choice = arg.split("=", 1)[1].strip()
+            if not keyword_choice:
+                print(f"{Fore.RED}❌ Lỗi: Từ khóa không được để trống.{Style.RESET_ALL}")
+                sys.exit(1)
+            i += 1
+        elif arg in ("--filter", "-f"):
             if i + 1 < len(sys.argv):
                 parsed = parse_filter_arg(sys.argv[i + 1])
                 if not parsed:
@@ -724,6 +801,10 @@ def main():
         elif arg.startswith(("--include-agent=", "--include-ai=", "--include-llm=")):
             include_agent_choice = arg.split("=", 1)[1].strip().lower()
             i += 1
+        elif arg.startswith("-"):
+            print(f"{Fore.RED}❌ Lỗi: Cờ không hợp lệ '{arg}'.{Style.RESET_ALL}")
+            print("💡 Cú pháp: mod skill remove [skill_name] [--ai, --llm, --agent <name>] [--include-agent <name>] [--keyword, --key, -k <keyword>] [--filter, -f <on|off>]")
+            sys.exit(1)
         else:
             positional_args.append(arg)
             i += 1
@@ -737,10 +818,10 @@ def main():
     # Case 1: Agent-Only mode
     if ai_choice is not None:
         if ai_choice == "all":
-            handle_remove_for_all_agents(preselected_skill, filter_choice)
+            handle_remove_for_all_agents(preselected_skill, filter_choice, keyword_choice)
         elif ai_choice in LLM_TARGETS:
             agent_label, agent_path = LLM_TARGETS[ai_choice]
-            handle_remove_for_single_agent(agent_label, agent_path, preselected_skill, filter_choice)
+            handle_remove_for_single_agent(agent_label, agent_path, preselected_skill, filter_choice, keyword_choice)
         else:
             print(f"{Fore.RED}❌ Lỗi: Tên AI/LLM '{ai_choice}' không hợp lệ.{Style.RESET_ALL}")
             print("Các lựa chọn hợp lệ:")
@@ -752,11 +833,11 @@ def main():
 
     # Case 2: Include-Agent mode
     elif include_agent_choice is not None:
-        handle_remove_include_agents(include_agent_choice, preselected_skill, filter_choice)
+        handle_remove_include_agents(include_agent_choice, preselected_skill, filter_choice, keyword_choice)
 
     # Case 3: Repo-Only mode (không cờ)
     else:
-        handle_remove_for_central_repo(preselected_skill, filter_choice)
+        handle_remove_for_central_repo(preselected_skill, filter_choice, keyword_choice)
 
 
 if __name__ == "__main__":

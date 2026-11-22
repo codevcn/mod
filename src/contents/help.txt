@@ -70,6 +70,10 @@ doctor            :to run environment, dependencies, .env, paths, and registry s
    add <alias> <path> :register a folder alias for quick opening.
    list, ls       :list all registered folder aliases.
    rm, remove <alias> :remove a registered folder alias.
+   file <path> [-b, --browser]
+                  :open a local file in File Explorer (focused on the file), or in default browser with -b/--browser.
+                  // Example: mod open file "D:/docs/report.txt"
+                  // Example: mod open file "./docs/diagrams/system-architecture.html" -b
 ## code:
                   :open mod files in vscode.
    test           :open testing folder in vscode.
@@ -84,7 +88,10 @@ doctor            :to run environment, dependencies, .env, paths, and registry s
    proms          :edit prompts in prompts folder in notepad (Template Replacer Extension).
    to             :edit to command in notepad (Template Replacer Extension).
    note           :edit useful commands in notepad.
-   ssh            :edit SSH config file (~/.ssh/config) in notepad.
+   ssh, ssh-conf  :edit SSH config file (~/.ssh/config) in notepad.
+   agy-mcp-conf   :edit Antigravity MCP config file in notepad.
+   codex-mcp-conf :edit OpenAI Codex MCP config file in notepad.
+   claude-mcp-conf:edit Claude Code MCP config file in notepad.
 ## git:
    commit -m "msg":add all files and commit with a message and push with upstream.
    remote         :print git remote URL (git remote -v).
@@ -257,10 +264,10 @@ doctor            :to run environment, dependencies, .env, paths, and registry s
                   // Example: mod skill project split-code "D:/my-project"
                   // Example: mod skill prj split-code
                   // Example: mod skill prj --key ssr
-   remove, rm [skill_name] [--ai, --llm, --agent <name>] [--include-agent <name>] [--filter, -f <on-invocation|off-invocation>]
-                  :remove skill from central repo (no flag), AI Agent only (--agent), or both (--include-agent).
+   remove, rm [skill_name] [--ai, --llm, --agent <name>] [--include-agent <name>] [--keyword, --key, -k <keyword>] [--filter, -f <on-invocation|off-invocation>]
+                  :remove skill from central repo (no flag), AI Agent only (--agent), or both (--include-agent), with keyword and filter support.
                   // Example: mod skill remove split-code
-                  // Example: mod skill rm --agent agy
+                  // Example: mod skill rm --agent agy --key anime
                   // Example: mod skill rm --include-agent all
                   // Example: mod skill rm --filter on-invocation
    off-invocation, off-invo [skill_name] [--project, --prj, -p [project_root]] [--keyword, --key, -k <keyword>] [--ai, --llm, --agent <name>] [--include-agent <name>] [--filter, -f <on-invocation|off-invocation>]
