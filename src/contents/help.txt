@@ -325,10 +325,10 @@ doctor            :to run environment, dependencies, .env, paths, and registry s
    --syntax       :print 1-line command syntax of mod toast (easy to copy).
 
 ## compress:
-    (no action)    :compress project into a zip file named 'mod-{dd}-{mm}-{yyyy}-{hh}-{mm}-{ss}.zip' using .compressignore.
+    (no action)    :compress project into a zip file named 'mod-{dd}-{mm}-{yyyy}-{hh}-{mm}-{ss}.zip' using .compressignore (shows % / ETA progress; press 'q', 'Esc' or 'Ctrl+C' to cancel safely).
                    // Example: mod compress
     folder <path> [--config-file <path>] [--ignore-file <path>]
-                   :compress specified local folder using .compressignore or JSON rules (include-items, exclude-items).
+                   :compress specified local folder using .compressignore or JSON rules (shows % / ETA progress; supports safe cancel with 'q', 'Esc', 'Ctrl+C').
                    // Example: mod compress folder "D:/my-project" --ignore-file ".compressignore"
     init-ignore <path> ["rules..."]
                    :create a starter .compressignore file at specified path or folder ('.' for current directory).

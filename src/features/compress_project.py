@@ -3,9 +3,20 @@ import sys
 import json
 import fnmatch
 import glob
+import time
 import zipfile
 from datetime import datetime
 from pathlib import Path
+from typing import Callable
+
+if sys.platform.startswith("win"):
+    import msvcrt
+else:
+    msvcrt = None  # type: ignore[assignment]
+
+# Bật ANSI escape trên Windows console
+if sys.platform.startswith("win"):
+    os.system("")
 
 # Cấu hình UTF-8 cho console
 os.environ.setdefault("PYTHONIOENCODING", "utf-8")
@@ -17,6 +28,173 @@ if hasattr(sys.stderr, "reconfigure"):
 # Add project root to sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from configs.paths import PROJECT_ROOT
+
+CHUNK_SIZE = 1024 * 1024  # 1 MB mỗi lần đọc/ghi để phản hồi hủy tức thì
+
+
+class CompressCancelledError(Exception):
+    """Ném ra khi người dùng chủ động hủy quá trình nén ('q', 'Esc' hoặc 'Ctrl+C')."""
+
+    def __init__(self, trigger: str = "người dùng"):
+        super().__init__(f"Quá trình nén đã bị hủy bởi {trigger}.")
+        self.trigger = trigger
+
+
+def poll_cancel_key() -> str | None:
+    """Kiểm tra phím nhấn không chặn trên Windows console ('q', 'Esc', Ctrl+C)."""
+    if msvcrt is None or sys.stdin is None:
+        return None
+    try:
+        if not sys.stdin.isatty():
+            return None
+        while msvcrt.kbhit():
+            ch = msvcrt.getch()
+            if ch in (b"\x00", b"\xe0"):
+                # Phím mở rộng gồm 2 byte: đọc bỏ byte thứ 2 để không kẹt buffer
+                if msvcrt.kbhit():
+                    msvcrt.getch()
+                continue
+            if ch in (b"q", b"Q"):
+                return "phím 'q'"
+            if ch == b"\x1b":
+                return "phím 'Esc'"
+            if ch == b"\x03":
+                return "tổ hợp 'Ctrl+C'"
+    except Exception:
+        return None
+    return None
+
+
+def check_cancellation() -> None:
+    """Kiểm tra yêu cầu hủy và ném CompressCancelledError ngay lập tức nếu có."""
+    trigger = poll_cancel_key()
+    if trigger:
+        raise CompressCancelledError(trigger)
+
+
+def format_short_path(rel_path: str, max_len: int = 28) -> str:
+    """Rút gọn đường dẫn hiển thị trên dòng tiến độ."""
+    if len(rel_path) <= max_len:
+        return rel_path
+    return "..." + rel_path[-(max_len - 3):]
+
+
+def format_eta(seconds: float) -> str:
+    """Định dạng thời gian ước tính còn lại (ETA)."""
+    sec = max(0, int(round(seconds)))
+    if sec < 60:
+        return f"~{sec}s"
+    minutes, rem_sec = divmod(sec, 60)
+    if minutes < 60:
+        return f"~{minutes}m{rem_sec:02d}s"
+    hours, rem_min = divmod(minutes, 60)
+    return f"~{hours}h{rem_min:02d}m"
+
+
+class ProgressPrinter:
+    """Hiển thị tiến độ quét và nén (thanh %, dung lượng, ETA) gọn trên 1 dòng terminal."""
+
+    BAR_WIDTH = 16
+
+    def __init__(self):
+        self.is_tty = bool(sys.stdout and sys.stdout.isatty())
+        self._last_render = 0.0
+        self._last_len = 0
+        self.total_files = 0
+        self.total_bytes = 0
+        self._compress_start = 0.0
+
+    def _write_line(self, line: str) -> None:
+        padding = " " * max(0, self._last_len - len(line))
+        self._last_len = len(line)
+        sys.stdout.write(f"\r{line}{padding}")
+        sys.stdout.flush()
+
+    def update_scan(self, scanned_files: int, scanned_bytes: int, force: bool = False) -> None:
+        if not self.is_tty:
+            return
+        now = time.monotonic()
+        if not force and (now - self._last_render) < 0.1:
+            return
+        self._last_render = now
+        self._write_line(f"🔍 Đang quét danh sách file... [{scanned_files} files | {format_size(scanned_bytes)}]")
+
+    def start_compress(self, total_files: int, total_bytes: int) -> None:
+        self.total_files = total_files
+        self.total_bytes = total_bytes
+        self._compress_start = time.monotonic()
+        self._last_render = 0.0
+
+    def compute_ratio(self, file_count: int, processed_bytes: int) -> float:
+        if self.total_bytes > 0:
+            return min(1.0, max(0.0, processed_bytes / self.total_bytes))
+        if self.total_files > 0:
+            return min(1.0, max(0.0, file_count / self.total_files))
+        return 1.0
+
+    def update(self, file_count: int, processed_bytes: int, rel_path: str, force: bool = False) -> None:
+        if not self.is_tty:
+            return
+        now = time.monotonic()
+        if not force and (now - self._last_render) < 0.1:
+            return
+        self._last_render = now
+
+        ratio = self.compute_ratio(file_count, processed_bytes)
+        pct = ratio * 100.0
+        filled = int(round(ratio * self.BAR_WIDTH))
+        bar = "█" * filled + "░" * (self.BAR_WIDTH - filled)
+
+        elapsed = now - self._compress_start
+        eta_part = ""
+        if elapsed >= 0.5 and ratio >= 0.005 and ratio < 1.0:
+            eta_sec = (elapsed / ratio) - elapsed
+            eta_part = f" │ ETA {format_eta(eta_sec)}"
+
+        line = (
+            f"⏳ [{bar}] {pct:5.1f}% │ "
+            f"{file_count}/{self.total_files} │ "
+            f"{format_size(processed_bytes)}/{format_size(self.total_bytes)}"
+            f"{eta_part} │ {format_short_path(rel_path)}"
+        )
+        self._write_line(line)
+
+    def clear(self) -> None:
+        if not self.is_tty or self._last_len == 0:
+            return
+        sys.stdout.write("\r" + (" " * self._last_len) + "\r")
+        sys.stdout.flush()
+        self._last_len = 0
+
+
+def write_file_chunked(
+    zipf: zipfile.ZipFile,
+    full_file_path: str,
+    arcname: str,
+    on_chunk: Callable[[int], None] | None = None,
+) -> int:
+    """
+    Ghi một file vào archive theo từng chunk 1 MB để kiểm tra phím hủy ngay cả với file dung lượng lớn.
+    Trả về số byte đã đọc từ file nguồn.
+    """
+    check_cancellation()
+    zinfo = zipfile.ZipInfo.from_file(full_file_path, arcname=arcname)
+    zinfo.compress_type = zipf.compression
+    use_zip64 = zinfo.file_size >= zipfile.ZIP64_LIMIT
+
+    bytes_written = 0
+    with open(full_file_path, "rb") as src, zipf.open(zinfo, "w", force_zip64=use_zip64) as dst:
+        while True:
+            check_cancellation()
+            chunk = src.read(CHUNK_SIZE)
+            if not chunk:
+                break
+            dst.write(chunk)
+            bytes_written += len(chunk)
+            if on_chunk:
+                on_chunk(bytes_written)
+
+    return bytes_written
 
 
 def load_ignore_patterns(ignore_file_path: str) -> list[str]:
@@ -191,13 +369,184 @@ def cleanup_old_zips(target_dir: str, prefix_name: str, current_dest_zip: str):
                     print(f"⚠️ Cảnh báo: Không thể xóa file `{os.path.basename(old_file)}`: {e}")
 
 
+def cleanup_temp_file(temp_zip_path: str) -> bool:
+    """Xóa sạch file nén tạm (.tmp) nếu tồn tại."""
+    if os.path.exists(temp_zip_path):
+        try:
+            os.remove(temp_zip_path)
+            return True
+        except Exception as exc:
+            print(f"⚠️ Cảnh báo: Không thể xóa file tạm `{os.path.basename(temp_zip_path)}`: {exc}")
+    return False
+
+
+def collect_target_files(
+    source_root: str,
+    abs_dest: str,
+    abs_temp: str,
+    should_skip_dir_fn,
+    should_skip_file_fn,
+    progress: ProgressPrinter,
+) -> tuple[list[tuple[str, str, int]], int]:
+    """
+    Lượt 1 (Pre-scan): Quét nhanh cây thư mục bằng os.scandir() kết hợp DFS stack,
+    tính tổng số file và tổng dung lượng đầu vào, đồng thời hỗ trợ hủy ngay trong lúc quét.
+    """
+    entries: list[tuple[str, str, int]] = []
+    total_bytes = 0
+    stack: list[tuple[str, str]] = [(source_root, "")]
+
+    while stack:
+        check_cancellation()
+        curr_dir, rel_dir_prefix = stack.pop()
+
+        subdirs: list[tuple[str, str]] = []
+        try:
+            with os.scandir(curr_dir) as it:
+                dir_items = sorted(it, key=lambda e: e.name.lower())
+        except (PermissionError, OSError):
+            continue
+
+        for entry in dir_items:
+            check_cancellation()
+            try:
+                is_dir = entry.is_dir(follow_symlinks=False)
+            except OSError:
+                continue
+
+            rel_path = f"{rel_dir_prefix}/{entry.name}" if rel_dir_prefix else entry.name
+            if is_dir:
+                if not should_skip_dir_fn(rel_path):
+                    subdirs.append((entry.path, rel_path))
+            else:
+                abs_file = os.path.abspath(entry.path)
+                if abs_file in (abs_dest, abs_temp):
+                    continue
+                if should_skip_file_fn(rel_path):
+                    continue
+                try:
+                    fsize = entry.stat(follow_symlinks=False).st_size
+                except OSError:
+                    fsize = 0
+                entries.append((entry.path, rel_path, fsize))
+                total_bytes += fsize
+                progress.update_scan(len(entries), total_bytes)
+
+        if subdirs:
+            stack.extend(reversed(subdirs))
+
+    return entries, total_bytes
+
+
+def execute_archive_with_cancel(
+    source_root: str,
+    dest_zip: str,
+    cleanup_dir: str,
+    cleanup_prefix: str,
+    should_skip_dir_fn,
+    should_skip_file_fn,
+    success_title: str,
+) -> None:
+    """
+    Thực thi nén 2-pass (Pre-scan lấy tổng -> nén chunk 1 MB với thanh % & ETA) vào file tạm `.tmp`,
+    hỗ trợ hủy tức thì ('q', 'Esc', 'Ctrl+C') ngay từ lúc quét và chỉ chốt `.zip` khi hoàn tất.
+    """
+    temp_zip = f"{dest_zip}.tmp"
+    cleanup_temp_file(temp_zip)
+
+    print("💡 Nhấn phím 'q', 'Esc' hoặc tổ hợp 'Ctrl+C' bất cứ lúc nào để hủy an toàn (không để lại file rác).")
+    print("──────────────────────────────────────────────────────────────────────")
+
+    file_count = 0
+    raw_bytes_total = 0
+    total_files = 0
+    total_bytes = 0
+    in_scan_phase = True
+    progress = ProgressPrinter()
+    abs_dest = os.path.abspath(dest_zip)
+    abs_temp = os.path.abspath(temp_zip)
+
+    try:
+        # Pass 1: Pre-scan lấy tổng file & dung lượng (có thể hủy ngay trong lúc quét)
+        target_entries, total_bytes = collect_target_files(
+            source_root=source_root,
+            abs_dest=abs_dest,
+            abs_temp=abs_temp,
+            should_skip_dir_fn=should_skip_dir_fn,
+            should_skip_file_fn=should_skip_file_fn,
+            progress=progress,
+        )
+        total_files = len(target_entries)
+        progress.clear()
+
+        in_scan_phase = False
+        progress.start_compress(total_files, total_bytes)
+
+        # Pass 2: Nén vào file tạm theo từng chunk 1 MB + thanh tiến độ % & ETA
+        with zipfile.ZipFile(temp_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zipf:
+            for full_file_path, rel_file_path, _ in target_entries:
+                check_cancellation()
+                base_bytes = raw_bytes_total
+                progress.update(file_count, base_bytes, rel_file_path)
+                written = write_file_chunked(
+                    zipf,
+                    full_file_path,
+                    rel_file_path,
+                    on_chunk=lambda cur, base=base_bytes, rp=rel_file_path, fc=file_count: progress.update(
+                        fc, base + cur, rp
+                    ),
+                )
+                file_count += 1
+                raw_bytes_total += written
+                progress.update(file_count, raw_bytes_total, rel_file_path, force=(file_count == total_files))
+
+        progress.clear()
+        cleanup_old_zips(cleanup_dir, cleanup_prefix, dest_zip)
+        os.replace(temp_zip, dest_zip)
+
+        file_size = os.path.getsize(dest_zip)
+        formatted_size = format_size(file_size)
+
+        print(f"✅ {success_title}")
+        print("──────────────────────────────────────────────────────────────────────")
+        print(f"📁 Thư mục lưu trữ : {os.path.dirname(dest_zip)}")
+        print(f"📦 Tên file zip     : {os.path.basename(dest_zip)}")
+        print(f"📍 Đường dẫn đầy đủ: {dest_zip}")
+        print(f"📊 Dung lượng       : {formatted_size} ({file_count} files đã nén)")
+        print("======================================================================\n")
+
+    except (CompressCancelledError, KeyboardInterrupt) as exc:
+        progress.clear()
+        removed = cleanup_temp_file(temp_zip)
+        trigger = exc.trigger if isinstance(exc, CompressCancelledError) else "tổ hợp 'Ctrl+C'"
+        print(f"\n🛑 Đã hủy quá trình nén theo yêu cầu ({trigger}).")
+        if removed:
+            print(f"🧹 Đã dọn sạch file tạm: `{os.path.basename(temp_zip)}`")
+        if in_scan_phase:
+            print("ℹ️  Đã dừng trong lúc quét danh sách file. Các file .zip cũ vẫn được giữ nguyên.")
+        else:
+            pct = progress.compute_ratio(file_count, raw_bytes_total) * 100.0
+            print(
+                f"ℹ️  Đã dừng tại {file_count}/{total_files} files "
+                f"({pct:.1f}% | {format_size(raw_bytes_total)}/{format_size(total_bytes)}). "
+                "Các file .zip cũ vẫn được giữ nguyên."
+            )
+        print("======================================================================\n")
+        sys.exit(0)
+    except Exception as exc:
+        progress.clear()
+        cleanup_temp_file(temp_zip)
+        print(f"\n❌ Lỗi trong quá trình nén: {exc}")
+        sys.exit(1)
+
+
 def compress_project(output_path: str | None = None):
     """
     Nén toàn bộ dự án Mod CLI dựa trên file .compressignore.
     """
     project_root = os.path.abspath(PROJECT_ROOT)
     project_name = os.path.basename(project_root)
-    
+
     timestamp_str = datetime.now().strftime("%d-%m-%Y-%H-%M-%S")
     default_zip_name = f"mod-{timestamp_str}.zip"
 
@@ -216,56 +565,20 @@ def compress_project(output_path: str | None = None):
     ignore_file = os.path.join(project_root, ".compressignore")
     patterns = load_ignore_patterns(ignore_file)
 
-    print(f"\n======================================================================")
+    print("\n======================================================================")
     print(f"📦 BẮT ĐẦU NÉN DỰ ÁN: {project_name}")
     print(f"📍 Thư mục nguồn : {project_root}")
     print(f"📄 File cấu hình : {'.compressignore' if os.path.exists(ignore_file) else 'Không có (nén tất cả)'}")
 
-    # Xóa toàn bộ file zip cũ của dự án
-    cleanup_old_zips(dest_folder, "mod", dest_zip)
-    print(f"──────────────────────────────────────────────────────────────────────")
-
-    file_count = 0
-    try:
-        with zipfile.ZipFile(dest_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zipf:
-            for root, dirs, files in os.walk(project_root):
-                rel_root = os.path.relpath(root, project_root).replace("\\", "/")
-                
-                # Lọc bỏ các thư mục con khớp với pattern ignore
-                dirs_to_keep = []
-                for d in dirs:
-                    rel_dir_path = f"{rel_root}/{d}" if rel_root != "." else d
-                    if not is_ignored_by_patterns(rel_dir_path, is_dir=True, patterns=patterns):
-                        dirs_to_keep.append(d)
-                dirs[:] = dirs_to_keep
-
-                # Xử lý các file
-                for f in files:
-                    full_file_path = os.path.join(root, f)
-                    rel_file_path = os.path.relpath(full_file_path, project_root).replace("\\", "/")
-
-                    if os.path.abspath(full_file_path) == os.path.abspath(dest_zip):
-                        continue
-                    if is_ignored_by_patterns(rel_file_path, is_dir=False, patterns=patterns):
-                        continue
-
-                    zipf.write(full_file_path, arcname=rel_file_path)
-                    file_count += 1
-
-        file_size = os.path.getsize(dest_zip)
-        formatted_size = format_size(file_size)
-
-        print(f"✅ ĐÃ NÉN THÀNH CÔNG DỰ ÁN!")
-        print(f"──────────────────────────────────────────────────────────────────────")
-        print(f"📁 Thư mục lưu trữ : {dest_folder}")
-        print(f"📦 Tên file zip     : {os.path.basename(dest_zip)}")
-        print(f"📍 Đường dẫn đầy đủ: {dest_zip}")
-        print(f"📊 Dung lượng       : {formatted_size} ({file_count} files đã nén)")
-        print(f"======================================================================\n")
-
-    except Exception as e:
-        print(f"❌ Lỗi trong quá trình nén: {e}")
-        sys.exit(1)
+    execute_archive_with_cancel(
+        source_root=project_root,
+        dest_zip=dest_zip,
+        cleanup_dir=dest_folder,
+        cleanup_prefix="mod",
+        should_skip_dir_fn=lambda rel_dir: is_ignored_by_patterns(rel_dir, is_dir=True, patterns=patterns),
+        should_skip_file_fn=lambda rel_file: is_ignored_by_patterns(rel_file, is_dir=False, patterns=patterns),
+        success_title="ĐÃ NÉN THÀNH CÔNG DỰ ÁN!",
+    )
 
 
 def compress_folder(
@@ -299,7 +612,6 @@ def compress_folder(
             print(f"❌ Lỗi: Không tìm thấy file ignore được chỉ định: `{resolved_custom_ignore}`")
             sys.exit(1)
     else:
-        # Tự động tìm .compressignore ngay tại thư mục đích
         target_internal_ignore = os.path.join(target_folder, ".compressignore")
         if os.path.exists(target_internal_ignore):
             ignore_file = target_internal_ignore
@@ -324,7 +636,6 @@ def compress_folder(
             print(f"❌ Lỗi: Không tìm thấy file cấu hình được chỉ định: `{resolved_custom_config}`")
             sys.exit(1)
     else:
-        # Tự động tìm compress-config.json ngay tại thư mục đích
         target_internal_config = os.path.join(target_folder, "compress-config.json")
         if os.path.exists(target_internal_config):
             config_file = target_internal_config
@@ -335,7 +646,7 @@ def compress_folder(
     zip_filename = f"{folder_name}-{timestamp_str}.zip"
     dest_zip = os.path.join(target_folder, zip_filename)
 
-    print(f"\n======================================================================")
+    print("\n======================================================================")
     print(f"📦 BẮT ĐẦU NÉN THƯ MỤC: {folder_name}")
     print(f"📍 Thư mục nguồn : {target_folder}")
 
@@ -349,65 +660,27 @@ def compress_folder(
             if exclude_items:
                 print(f"   └── Exclude ({len(exclude_items)}): {', '.join(exclude_items)}")
     else:
-        print(f"📄 File cấu hình : Không có (nén toàn bộ nội dung thư mục)")
+        print("📄 File cấu hình : Không có (nén toàn bộ nội dung thư mục)")
 
-    # 4. Dọn dẹp các file zip cũ của folder này
-    cleanup_old_zips(target_folder, folder_name, dest_zip)
-    print(f"──────────────────────────────────────────────────────────────────────")
+    def should_skip_dir(rel_dir_path: str) -> bool:
+        if ignore_patterns and is_ignored_by_patterns(rel_dir_path, is_dir=True, patterns=ignore_patterns):
+            return True
+        return not should_traverse_dir(rel_dir_path, include_items, exclude_items)
 
-    file_count = 0
-    try:
-        with zipfile.ZipFile(dest_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zipf:
-            for root, dirs, files in os.walk(target_folder):
-                rel_root = os.path.relpath(root, target_folder).replace("\\", "/")
+    def should_skip_file(rel_file_path: str) -> bool:
+        if ignore_patterns and is_ignored_by_patterns(rel_file_path, is_dir=False, patterns=ignore_patterns):
+            return True
+        return not should_include_file(rel_file_path, include_items, exclude_items)
 
-                # Lọc bỏ các thư mục không cần duyệt
-                dirs_to_keep = []
-                for d in dirs:
-                    rel_dir_path = f"{rel_root}/{d}" if rel_root != "." else d
-                    # Kiểm tra ignore patterns
-                    if ignore_patterns and is_ignored_by_patterns(rel_dir_path, is_dir=True, patterns=ignore_patterns):
-                        continue
-                    # Kiểm tra JSON config rules
-                    if not should_traverse_dir(rel_dir_path, include_items, exclude_items):
-                        continue
-                    dirs_to_keep.append(d)
-                dirs[:] = dirs_to_keep
-
-                # Xử lý các files
-                for f in files:
-                    full_file_path = os.path.join(root, f)
-                    rel_file_path = os.path.relpath(full_file_path, target_folder).replace("\\", "/")
-
-                    # Không nén chính file output zip
-                    if os.path.abspath(full_file_path) == os.path.abspath(dest_zip):
-                        continue
-
-                    # Bỏ qua theo ignore patterns
-                    if ignore_patterns and is_ignored_by_patterns(rel_file_path, is_dir=False, patterns=ignore_patterns):
-                        continue
-
-                    # Bỏ qua theo JSON rules
-                    if not should_include_file(rel_file_path, include_items, exclude_items):
-                        continue
-
-                    zipf.write(full_file_path, arcname=rel_file_path)
-                    file_count += 1
-
-        file_size = os.path.getsize(dest_zip)
-        formatted_size = format_size(file_size)
-
-        print(f"✅ ĐÃ NÉN THÀNH CÔNG THƯ MỤC!")
-        print(f"──────────────────────────────────────────────────────────────────────")
-        print(f"📁 Thư mục lưu trữ : {target_folder}")
-        print(f"📦 Tên file zip     : {zip_filename}")
-        print(f"📍 Đường dẫn đầy đủ: {dest_zip}")
-        print(f"📊 Dung lượng       : {formatted_size} ({file_count} files đã nén)")
-        print(f"======================================================================\n")
-
-    except Exception as e:
-        print(f"❌ Lỗi trong quá trình nén thư mục: {e}")
-        sys.exit(1)
+    execute_archive_with_cancel(
+        source_root=target_folder,
+        dest_zip=dest_zip,
+        cleanup_dir=target_folder,
+        cleanup_prefix=folder_name,
+        should_skip_dir_fn=should_skip_dir,
+        should_skip_file_fn=should_skip_file,
+        success_title="ĐÃ NÉN THÀNH CÔNG THƯ MỤC!",
+    )
 
 
 def init_compressignore(target_path_arg: str, custom_rules_str: str | None = None):

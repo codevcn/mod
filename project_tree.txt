@@ -3,13 +3,7 @@ Tree view of: D:\D-Documents\TOOLs\mod
 ├── .agent
 │   └── skills
 │       ├── mod-cli-developer
-│       │   ├── SKILL.md
-│       │   ├── examples
-│       │   │   └── new_feature_example.py
-│       │   ├── references
-│       │   │   └── architecture_checklist.md
-│       │   └── resources
-│       │       └── feature_template.yml
+│       │   └── SKILL.md
 │       ├── mod-git-commit
 │       │   └── SKILL.md
 │       └── readme
@@ -29,13 +23,12 @@ Tree view of: D:\D-Documents\TOOLs\mod
 │   └── media
 │       └── audio
 │           └── burnttoast-notification-sound.mp3
-├── doc
+├── docs
 │   ├── add-sound-notifier.md
 │   ├── autocomplete.md
+│   ├── diagrams
+│   │   └── system-architecture.html
 │   └── info-flag-guide.md
-├── docs
-│   └── diagrams
-│       └── system-architecture.html
 ├── mod.cmd
 ├── print_project_tree.py
 ├── project_tree.txt
@@ -64,6 +57,7 @@ Tree view of: D:\D-Documents\TOOLs\mod
     │   ├── create_folders_in_path.py
     │   ├── create_linear_path.py
     │   ├── delete_files.py
+    │   ├── doctor.py
     │   ├── edit_to_command.py
     │   ├── find_items.py
     │   ├── gen_qr_image.py
@@ -86,6 +80,7 @@ Tree view of: D:\D-Documents\TOOLs\mod
     │   ├── notify
     │   │   ├── __init__.py
     │   │   └── notify_cli.py
+    │   ├── open_file.py
     │   ├── open_main_ws.py
     │   ├── print_cURL.py
     │   ├── print_folder_tree.py
@@ -99,6 +94,7 @@ Tree view of: D:\D-Documents\TOOLs\mod
     │   ├── set_download_path_in_chrome.py
     │   ├── setup_venv_in_project.py
     │   ├── skill_git_commit.py
+    │   ├── skill_import.py
     │   ├── skill_invocation.py
     │   ├── skill_list.py
     │   ├── skill_remove.py

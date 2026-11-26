@@ -916,11 +916,17 @@ def cmd_compress(remaining_args):
     ]
     cmd_args.extend(remaining_args)
 
-    result = subprocess.run(
-        cmd_args,
-        check=False,
-    )
-    sys.exit(result.returncode)
+    proc = subprocess.Popen(cmd_args)
+    try:
+        returncode = proc.wait()
+    except KeyboardInterrupt:
+        # Chờ tiến trình con kịp đóng file zip và dọn sạch file .tmp trước khi thoát
+        try:
+            returncode = proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.terminate()
+            returncode = proc.wait()
+    sys.exit(returncode)
 
 
 def cmd_gist(action, remaining_args):
