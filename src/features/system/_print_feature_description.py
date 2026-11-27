@@ -15,8 +15,19 @@ if hasattr(sys.stderr, "reconfigure"):
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from configs.paths import CONTENTS_FOLDER, SRC_FOLDER, PROJECT_ROOT
+from utils.errors import (
+    InvalidActionError,
+    InvalidTypeError,
+    ModCLIError,
+    VALID_TYPES,
+    handle_cli_error,
+)
+from utils.interactive_cli import TYPE_ACTION_MAP
 
-import yaml
+try:
+    import yaml
+except ImportError:
+    yaml = None  # type: ignore[assignment]
 
 # ANSI color codes
 CYAN_BOLD = "\033[96;1m"
@@ -26,11 +37,6 @@ WHITE = "\033[97m"
 DIM = "\033[90m"
 GRAY = "\033[90m"
 RESET = "\033[0m"
-
-
-def warn_user_error(warning_message: str):
-    print(">>> Warn: " + warning_message)
-    sys.exit(0)
 
 
 def render_raw_if_any(action: dict) -> bool:
@@ -47,7 +53,13 @@ def render_raw_if_any(action: dict) -> bool:
                 with open(cp, "r", encoding="utf-8", errors="replace") as f:
                     print(f"\n{f.read().strip()}\n")
                 return True
-        warn_user_error(f"Không tìm thấy file tài liệu: {raw_rel}")
+        handle_cli_error(
+            ModCLIError(
+                title="Không tìm thấy tệp tài liệu hướng dẫn",
+                reason=f"Không tìm thấy tệp tài liệu `{raw_rel}` được tham chiếu trong `app_features.yml`.",
+                suggestion="Kiểm tra lại đường dẫn `raw_file` trong `src/contents/app_features.yml`.",
+            )
+        )
 
     if "raw_text" in action and action.get("raw_text"):
         print(f"\n{action.get('raw_text').strip()}\n")
@@ -99,7 +111,7 @@ def render_type_overview(type_data: dict):
         print(f"    {DIM}Tóm tắt:{RESET} {WHITE}{summary}{RESET}")
         print()
 
-    print(f"{CYAN_BOLD}💡 Xem chi tiết từng lệnh:{RESET} Gõ {WHITE}mod {type_data.get('name')} <action> --info{RESET}")
+    print(f"{CYAN_BOLD}💡 Xem chi tiết từng lệnh:{RESET} Gõ {WHITE}mod {type_data.get('name')} <action> --info{RESET} {DIM}(hoặc --help){RESET}")
     print(f"{GRAY}{'─' * 70}{RESET}")
     print()
 
@@ -129,7 +141,7 @@ def render_global_overview(data: dict):
         t_desc = t.get("description", "")
         print(f"  {GREEN_BOLD}{t_name:<10}{RESET} : {WHITE}{t_desc}{RESET}")
     print()
-    print(f"{CYAN_BOLD}💡 Tra cứu chi tiết:{RESET} Gõ {WHITE}mod <type> --info{RESET} hoặc {WHITE}mod <type> <action> --info{RESET}")
+    print(f"{CYAN_BOLD}💡 Tra cứu chi tiết:{RESET} Gõ {WHITE}mod <type> --info{RESET} hoặc {WHITE}mod <type> <action> --info{RESET} {DIM}(hỗ trợ --help){RESET}")
     print(f"{CYAN_BOLD}{'=' * 68}{RESET}")
     print()
 
@@ -171,10 +183,68 @@ def is_command_match(command_str: str, cmd_type: str, cmd_action: str | None) ->
     return False
 
 
+# Chuẩn hóa alias cho type và (type, action) -> tên action chuẩn trong app_features.yml
+TYPE_ALIASES = {
+    "path": "paths",
+    "ls": "list",
+}
+
+ACTION_ALIASES = {
+    ("dev", "aroid-ctrl"): "aroid-control",
+    ("dev", "aroid-scrcpy"): "aroid-control",
+    ("dev", "scrcpy-quit"): "scrcpy-exit",
+    ("edit", "clau-mcp-conf"): "claude-mcp-conf",
+    ("edit", "ssh-conf"): "ssh",
+    ("file", "open-source"): "open-src",
+    ("gdrive", "link"): "url",
+    ("git", "dld-file"): "dl-file",
+    ("git", "dld-folder"): "dl-folder",
+    ("git", "download-file"): "dl-file",
+    ("git", "download-folder"): "dl-folder",
+    ("git", "drop-stash"): "drop",
+    ("git", "stashes"): "stash",
+    ("open", "aliases"): "list",
+    ("open", "del"): "rm",
+    ("open", "ls"): "list",
+    ("open", "mcps"): "mcp",
+    ("open", "remove"): "rm",
+    ("open", "skill"): "skills",
+    ("open", "source-file"): "src-files",
+    ("open", "source-files"): "src-files",
+    ("open", "src-file"): "src-files",
+    ("skill", "commit"): "git-commit",
+    ("skill", "list-prj"): "list-project",
+    ("skill", "ls"): "list",
+    ("skill", "ls-prj"): "list-project",
+    ("skill", "ls-project"): "list-project",
+    ("skill", "off-invo"): "off-invocation",
+    ("skill", "on-invo"): "on-invocation",
+    ("skill", "p"): "project",
+    ("skill", "prj"): "project",
+    ("skill", "rm"): "remove",
+    ("skill", "search"): "find",
+}
+
+
 def print_feature_description(cmd_type: str | None, action: str | None):
+    if yaml is None:
+        handle_cli_error(
+            ModCLIError(
+                title="Thiếu thư viện PyYAML",
+                reason="Chưa cài đặt thư viện `pyyaml` cần thiết để đọc catalog tính năng.",
+                suggestion="Chạy `pip install -r requirements.txt` hoặc `pip install pyyaml`.",
+            )
+        )
+
     yaml_path = os.path.join(CONTENTS_FOLDER, "app_features.yml")
     if not os.path.exists(yaml_path):
-        warn_user_error(f"Cannot find feature definitions: {yaml_path}")
+        handle_cli_error(
+            ModCLIError(
+                title="Không tìm thấy tệp catalog tính năng",
+                reason=f"Không tìm thấy `{yaml_path}`.",
+                suggestion="Khôi phục tệp `src/contents/app_features.yml` hoặc kiểm tra cấu hình `CONTENTS_FOLDER`.",
+            )
+        )
 
     try:
         with open(yaml_path, "r", encoding="utf-8") as f:
@@ -187,13 +257,15 @@ def print_feature_description(cmd_type: str | None, action: str | None):
             render_global_overview(data)
             sys.exit(0)
 
-        # Chuẩn hóa alias cho type
-        TYPE_ALIASES = {
-            "path": "paths",
-            "ls": "list",
-        }
-        if cmd_type in TYPE_ALIASES:
-            cmd_type = TYPE_ALIASES[cmd_type]
+        cmd_type_norm = cmd_type.lower() if cmd_type else cmd_type
+        if cmd_type_norm in TYPE_ALIASES:
+            cmd_type = TYPE_ALIASES[cmd_type_norm]
+        else:
+            cmd_type = cmd_type_norm
+
+        if action:
+            action_norm = action.lower()
+            action = ACTION_ALIASES.get((cmd_type, action_norm), action_norm)
 
         # Tìm type trong danh sách
         target_type = None
@@ -203,13 +275,20 @@ def print_feature_description(cmd_type: str | None, action: str | None):
                 break
 
         if not target_type:
-            warn_user_error(f"Không tìm thấy nhóm lệnh '{cmd_type}' trong tài liệu.")
+            if cmd_type_norm not in VALID_TYPES:
+                handle_cli_error(InvalidTypeError(cmd_type_norm))
+            handle_cli_error(
+                ModCLIError(
+                    title=f"Chưa có tài liệu cho nhóm lệnh '{cmd_type}'",
+                    reason=f"Nhóm lệnh `{cmd_type}` hợp lệ nhưng chưa được khai báo trong `app_features.yml`.",
+                    suggestion=f"Bổ sung định nghĩa cho `{cmd_type}` trong `src/contents/app_features.yml` hoặc gõ `mod --help`.",
+                )
+            )
 
         actions = target_type.get("actions", [])
 
         # CẤP 2: Tra cứu cấp nhóm lệnh (mod <type> --info)
         if cmd_type and not action:
-            # Nếu có action chứa raw_file cho cả type (như Gist)
             for a in actions:
                 if is_command_match(a.get("command", ""), cmd_type, None):
                     if render_raw_if_any(a):
@@ -218,7 +297,6 @@ def print_feature_description(cmd_type: str | None, action: str | None):
                         render_action_block(a)
                         sys.exit(0)
 
-            # Mặc định in tổng quan nhóm lệnh
             render_type_overview(target_type)
             sys.exit(0)
 
@@ -235,16 +313,18 @@ def print_feature_description(cmd_type: str | None, action: str | None):
             render_action_block(target_action)
             sys.exit(0)
 
-        warn_user_error(
-            f"Mặc dù loại lệnh '{cmd_type}' tồn tại nhưng không tìm thấy mô tả cho action '{action}'."
-        )
+        valid_actions = TYPE_ACTION_MAP.get(cmd_type)
+        handle_cli_error(InvalidActionError(cmd_type, action, valid_actions))
 
-    except ImportError:
-        warn_user_error(
-            "Chưa cài đặt thư viện 'pyyaml'. Vui lòng chạy `pip install pyyaml` hoặc `pip install -r requirements.txt`"
-        )
     except Exception as e:
-        warn_user_error(f"Lỗi khi đọc file mô tả YAML: {str(e)}")
+        handle_cli_error(
+            ModCLIError(
+                title="Lỗi đọc tài liệu tính năng YAML",
+                reason="Không thể phân tích cú pháp từ `src/contents/app_features.yml`.",
+                suggestion="Kiểm tra lại cú pháp YAML trong `src/contents/app_features.yml`.",
+                details=str(e),
+            )
+        )
 
 
 if __name__ == "__main__":

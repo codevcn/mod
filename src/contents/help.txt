@@ -4,15 +4,15 @@
 # Help for mod command:
 
 # Usage:
-mod <type> <action> [args...] [--info]
+mod <type> <action> [args...] [--info | --help]
 
-Dispatcher chỉ xử lý flag: --info.
+Dispatcher xử lý flags: --info (--des), --version (-v), và --help (in tài liệu chi tiết khi đi kèm lệnh, hoặc in bảng help này khi đứng một mình).
 Mọi args sau <action> được forward nguyên vẹn cho feature script tự xử lý.
 
 # Dispatcher flags:
--h, --help        :print this help.
+-h, --help        :print this help when standalone; or alias of --info when paired with <type>/<action>.
 -v, --version     :print version info and short description in English.
---info, --des     :print description of typing commands.
+--info, --des     :print description of typing commands (can also use --help after <type>/<action>).
 
 # Feature-level flags (truyền sau action, do feature tự xử lý):
 -m, --message     :input message for external script (git commit).
@@ -347,6 +347,30 @@ doctor            :to run environment, dependencies, .env, paths, and registry s
                     // Example: mod notify channels
      config         :display environment configuration guide for notification channels (.env).
                     // Example: mod notify config
+
+## dev:
+   aroid-control (aroid-ctrl, aroid-scrcpy) [-s <serial>] [scrcpy_flags...]
+                  :mirror and control Android device from PC using scrcpy (auto-selects ADB device or prompts when multiple devices connect).
+                  // Example: mod dev aroid-control
+                  // Example: mod dev aroid-ctrl -w --no-audio
+                  // Example: mod dev aroid-scrcpy -s emulator-5554
+   aroid-keep [--connection <usb|ac|wireless|all>] [-s <serial>]
+                  :keep Android device screen awake while plugged in via ADB and verify `stay_on_while_plugged_in`. Shows interactive menu if `--connection` is omitted.
+                  // Example: mod dev aroid-keep --connection usb
+                  // Example: mod dev aroid-keep
+   aroid-shut [-s <serial>]
+                  :disable Android stay-on-while-plugged-in via ADB (`svc power stayon false`) and verify value `0`.
+                  // Example: mod dev aroid-shut
+   scrcpy-exit (scrcpy-quit)
+                  :terminate all currently running `scrcpy` processes.
+                  // Example: mod dev scrcpy-exit
+                  // Example: mod dev scrcpy-quit
+
+## aroidkeep:
+   [--connection <usb|ac|wireless|all>] [-s <serial>]
+                  :shortcut alias of `mod dev aroid-keep` to keep Android screen awake while plugged in.
+                  // Example: mod aroidkeep --connection usb
+                  // Example: mod aroidkeep
 
 ## paths:
    (no action)    :print all configured paths in paths.py (supports keyword filtering).

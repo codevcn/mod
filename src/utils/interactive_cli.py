@@ -30,8 +30,18 @@ class Colors:
 
 # Danh mục Type và danh sách Action tương ứng (được sắp xếp A-Z)
 TYPE_ACTION_MAP = {
+    "aroidkeep": [],
     "code": ["ext", "js", "nestjs", "py", "test", "ts", "ts-template", "ws"],
     "compress": ["folder", "init-ignore"],
+    "dev": [
+        "aroid-control",
+        "aroid-ctrl",
+        "aroid-keep",
+        "aroid-scrcpy",
+        "aroid-shut",
+        "scrcpy-exit",
+        "scrcpy-quit",
+    ],
     "doctor": [],
     "edit": ["agy-mcp-conf", "claude-mcp-conf", "codex-mcp-conf", "note", "proms", "ssh", "ssh-conf", "to"],
     "file": ["add-src", "create", "delete", "keep", "open", "open-src", "rename"],
@@ -90,6 +100,8 @@ TYPE_DESCRIPTIONS = {
     "gist": "Quản lý CRUD và kiểm toán dung lượng GitHub Gist",
     "edit": "Mở và chỉnh sửa nhanh cấu hình hoặc profile PowerShell",
     "notify": "Gửi thông báo qua các kênh ntfy (mặc định), Telegram, Toast...",
+    "dev": "Các công cụ hỗ trợ lập trình viên & kiểm thử thiết bị (Android ADB...)",
+    "aroidkeep": "Giữ màn hình Android luôn sáng khi sạc qua ADB (alias của 'mod dev aroid-keep')",
     "print": "In thông tin cấu hình hệ thống, cURL, status, lệnh hữu ích",
     "tunnel": "Mở Cloudflare Quick Tunnel cho cổng cục bộ",
     "proxy": "Kiểm tra kết nối và tính hợp lệ của proxy",
@@ -161,7 +173,7 @@ def print_types_overview():
 
     print(f"{Colors.GRAY}{'─' * 70}{Colors.RESET}")
     print(f"{Colors.YELLOW}{Colors.BOLD}💡 Gợi ý:{Colors.RESET} Nhập {Colors.WHITE}{Colors.BOLD}'help'{Colors.RESET} hoặc {Colors.WHITE}{Colors.BOLD}'h'{Colors.RESET} để xem toàn bộ tài liệu chi tiết.")
-    print(f"          Thêm {Colors.CYAN}{Colors.BOLD}'--info'{Colors.RESET} vào sau bất kỳ lệnh nào (vd: {Colors.WHITE}gdrive sync --info{Colors.RESET}) để tra cứu cú pháp & điều kiện.")
+    print(f"          Thêm {Colors.CYAN}{Colors.BOLD}'--info'{Colors.RESET} hoặc {Colors.CYAN}{Colors.BOLD}'--help'{Colors.RESET} vào sau bất kỳ lệnh nào (vd: {Colors.WHITE}gdrive sync --help{Colors.RESET}) để tra cứu cú pháp & điều kiện.")
     print(f"          Nhấn {Colors.YELLOW}[↑]/[↓]{Colors.RESET} duyệt lịch sử, nhấn {Colors.CYAN}{Colors.BOLD}[Tab]{Colors.RESET} tự động điền {Colors.GREEN}Type{Colors.RESET} & {Colors.CYAN}Action{Colors.RESET}, nhập {Colors.RED}'q'{Colors.RESET} để thoát.")
     print()
 
@@ -422,6 +434,7 @@ def run_interactive_session(
     """
     Vòng lặp tương tác chính khi user chạy lệnh `mod` không có tham số.
     """
+    print(f"\n{Colors.GRAY}Đã bắt đầu phiên tương tác.{Colors.RESET}")
     print_types_overview()
     history = load_history()
 
@@ -490,12 +503,21 @@ def run_interactive_session(
         if not args:
             continue
 
-        # Tách dispatcher flags (chỉ giữ --info / --des)
+        # Hỗ trợ gõ 'mod --help' hoặc 'mod -h' trong REPL tương đương help.txt
+        if len(args) == 1 and args[0].lower() in ("-h", "--help"):
+            try:
+                print_help_callback()
+            except SystemExit:
+                pass
+            print()
+            continue
+
+        # Tách dispatcher flags (--info / --des / --help khi đi kèm lệnh)
         info_flag = False
         feature_args = []
 
         for arg in args:
-            if arg in ("--info", "--des"):
+            if arg in ("--info", "--des", "--help"):
                 info_flag = True
             else:
                 feature_args.append(arg)

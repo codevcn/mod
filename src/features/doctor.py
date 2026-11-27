@@ -187,6 +187,8 @@ def check_external_tools() -> list[tuple[str, str, str]]:
         ("code", False, "VS Code CLI — dùng cho 'mod code' và 'mod open ... -c'"),
         ("cloudflared", False, "Tùy chọn — dùng cho 'mod tunnel'"),
         ("rclone", False, "Tùy chọn — dùng cho 'mod gdrive'"),
+        ("adb", False, "Tùy chọn — dùng cho 'mod dev' (Android Debug Bridge)"),
+        ("scrcpy", False, "Tùy chọn — dùng cho 'mod dev aroid-control' (điều khiển Android qua PC)"),
     ]
     results: list[tuple[str, str, str]] = []
     for cmd_name, is_required, purpose in tools:

@@ -75,7 +75,7 @@ def resolve_agent(alias: str):
 def open_mcp_config(agent_alias: str):
     agent_info = resolve_agent(agent_alias)
     if not agent_info:
-        print(f"{Colors.RED}>>> Lỗi: Agent alias '{agent_alias}' không hợp lệ.{Colors.RESET}\n")
+        print(f"{Colors.RED}❌ Lỗi: Agent alias '{agent_alias}' không hợp lệ.{Colors.RESET}\n")
         print_usage()
         sys.exit(1)
 
@@ -92,7 +92,7 @@ def open_mcp_config(agent_alias: str):
     try:
         subprocess.Popen(["notepad.exe", str(target_path)])
     except Exception as e:
-        print(f"{Colors.RED}>>> Lỗi khi khởi chạy Notepad: {e}{Colors.RESET}")
+        print(f"{Colors.RED}❌ Lỗi khi khởi chạy Notepad:{Colors.RESET} {e}")
         sys.exit(1)
 
     sys.exit(0)
@@ -105,7 +105,7 @@ def main():
         args = args[1:]
 
     if not args:
-        print(f"{Colors.RED}>>> Lỗi: Thiếu tham số <agent alias>.{Colors.RESET}\n")
+        print(f"{Colors.RED}❌ Lỗi: Thiếu tham số <agent alias>.{Colors.RESET}\n")
         print_usage()
         sys.exit(1)
 

@@ -78,7 +78,7 @@ def find_mcp_folder(base_path: str, target_name: str) -> str | None:
 
 def main():
     if len(sys.argv) < 2 or sys.argv[1] != "set":
-        print(">>> Lỗi: Lệnh không hợp lệ.")
+        print("\033[91m❌ Lỗi: Lệnh không hợp lệ.\033[0m")
         sys.exit(1)
 
     mcp_folder_name = sys.argv[2] if len(sys.argv) > 2 else None
@@ -91,14 +91,14 @@ def main():
             mcp_folder_name = None
 
     if not os.path.exists(LOCAL_ABSOLUTE_FOLDER_PATH):
-        print(f">>> Lỗi: Thư mục gốc {LOCAL_ABSOLUTE_FOLDER_PATH} không tồn tại.")
+        print(f"\033[91m❌ Lỗi: Thư mục gốc {LOCAL_ABSOLUTE_FOLDER_PATH} không tồn tại.\033[0m")
         sys.exit(1)
 
     if not mcp_folder_name:
         print(">>> Đang quét thư mục...")
         folders = list_mcp_folders(LOCAL_ABSOLUTE_FOLDER_PATH)
         if not folders:
-            print(f">>> Không tìm thấy thư mục MCP nào có chứa file README.md trong {LOCAL_ABSOLUTE_FOLDER_PATH}.")
+            print(f"\033[93m⚠️ Không tìm thấy thư mục MCP nào có chứa file README.md trong {LOCAL_ABSOLUTE_FOLDER_PATH}.\033[0m")
             sys.exit(0)
 
         print("\nDanh sách các thư mục MCP có sẵn:")
@@ -114,30 +114,30 @@ def main():
     # Resolve src path
     src_path = find_mcp_folder(LOCAL_ABSOLUTE_FOLDER_PATH, mcp_folder_name)
     if not src_path:
-        print(f">>> Lỗi: Không tìm thấy MCP '{mcp_folder_name}' hợp lệ (chứa README.md) trong {LOCAL_ABSOLUTE_FOLDER_PATH}")
+        print(f"\033[91m❌ Lỗi: Không tìm thấy MCP '{mcp_folder_name}' hợp lệ (chứa README.md) trong {LOCAL_ABSOLUTE_FOLDER_PATH}\033[0m")
         sys.exit(1)
 
     # Resolve dest path
     dest_folder_path = os.path.abspath(dest_folder_path)
     
     if not os.path.exists(dest_folder_path):
-        print(f">>> Cảnh báo: Thư mục đích không tồn tại: {dest_folder_path}")
+        print(f"\033[93m⚠️ Cảnh báo: Thư mục đích không tồn tại: {dest_folder_path}\033[0m")
         ans = input("Bạn có muốn tạo thư mục này không? [y/n]: ").strip().lower()
         if ans != "y":
             print(">>> Hủy thao tác.")
             sys.exit(0)
         try:
             os.makedirs(dest_folder_path, exist_ok=True)
-            print(f">>> Đã tạo thành công thư mục: {dest_folder_path}")
+            print(f"\033[92m✅ Đã tạo thành công thư mục: {dest_folder_path}\033[0m")
         except Exception as e:
-            print(f">>> Lỗi khi tạo thư mục đích: {e}")
+            print(f"\033[91m❌ Lỗi khi tạo thư mục đích: {e}\033[0m")
             sys.exit(1)
 
     # The new folder will be created inside dest_folder_path with the name (basename) of src_path
     dest_path = os.path.join(dest_folder_path, os.path.basename(os.path.normpath(src_path)))
 
     if os.path.exists(dest_path):
-        print(f">>> Cảnh báo: Thư mục đích đã tồn tại: {dest_path}")
+        print(f"\033[93m⚠️ Cảnh báo: Thư mục đích đã tồn tại: {dest_path}\033[0m")
         ans = input("Bạn có muốn ghi đè không? [y/n]: ").strip().lower()
         if ans != "y":
             print(">>> Hủy thao tác.")
@@ -146,7 +146,7 @@ def main():
         try:
             shutil.rmtree(dest_path)
         except Exception as e:
-            print(f">>> Lỗi khi xóa thư mục cũ: {e}")
+            print(f"\033[91m❌ Lỗi khi xóa thư mục cũ: {e}\033[0m")
             sys.exit(1)
 
     print(f">>> Đang copy từ {src_path}")
@@ -154,9 +154,9 @@ def main():
     
     try:
         shutil.copytree(src_path, dest_path)
-        print(">>> Copy thành công!")
+        print("\033[92m✅ Copy thành công!\033[0m")
     except Exception as e:
-        print(f">>> Lỗi trong quá trình copy: {e}")
+        print(f"\033[91m❌ Lỗi trong quá trình copy: {e}\033[0m")
         sys.exit(1)
 
 if __name__ == "__main__":

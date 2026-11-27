@@ -60,6 +60,8 @@ MOD_TYPE_TOAST = "toast"
 MOD_TYPE_COMPRESS = "compress"
 MOD_TYPE_GIST = "gist"
 MOD_TYPE_NOTIFY = "notify"
+MOD_TYPE_DEV = "dev"
+MOD_TYPE_AROIDKEEP = "aroidkeep"
 MOD_TYPE_PATHS = "paths"
 MOD_TYPE_KEEP = "keep"
 MOD_TYPE_FIND = "find"
@@ -70,6 +72,14 @@ MOD_TYPE_LS = "ls"
 
 
 # --- Actions ---
+# dev
+MOD_DEV_AROID_CONTROL = "aroid-control"
+MOD_DEV_AROID_CTRL = "aroid-ctrl"
+MOD_DEV_AROID_SCRCPY = "aroid-scrcpy"
+MOD_DEV_AROID_KEEP = "aroid-keep"
+MOD_DEV_AROID_SHUT = "aroid-shut"
+MOD_DEV_SCRCPY_EXIT = "scrcpy-exit"
+MOD_DEV_SCRCPY_QUIT = "scrcpy-quit"
 # notify
 MOD_NOTIFY_SEND = "send"
 MOD_NOTIFY_TEST = "test"
@@ -416,16 +426,23 @@ def open_agent_mcp_config(agent_alias: str):
 def open_ssh_config():
     ssh_path = Path(SSH_CONFIG_PATH)
     if not ssh_path.exists():
-        print(f"\033[91m❌ Không tìm thấy file: {ssh_path}\033[0m")
-        sys.exit(1)
+        raise ModCLIError(
+            title="Không tìm thấy file cấu hình SSH",
+            reason=f"Tệp `{ssh_path}` chưa tồn tại trên hệ thống.",
+            suggestion="Tạo file `~/.ssh/config` hoặc kiểm tra biến `SSH_CONFIG_PATH` trong `src/configs/paths.py`.",
+        )
 
     print("\033[92m>>> Đang mở file cấu hình SSH bằng Notepad...\033[0m")
     print(f"    \033[96m{ssh_path}\033[0m")
     try:
         subprocess.Popen(["notepad.exe", str(ssh_path)])
     except Exception as e:
-        print(f"\033[91m>>> Lỗi khi khởi chạy Notepad: {e}\033[0m")
-        sys.exit(1)
+        raise ModCLIError(
+            title="Không thể khởi chạy Notepad",
+            reason=f"Khởi chạy `notepad.exe` cho `{ssh_path}` thất bại.",
+            suggestion="Kiểm tra lại quyền thực thi hoặc `notepad.exe` trong PATH của Windows.",
+            details=str(e),
+        )
     sys.exit(0)
 
 
@@ -555,8 +572,8 @@ def add_source_file(remaining_args: list[str]):
         get_feature_path("add_source_file.py"),
     ]
     cmd_args.extend(remaining_args)
-    subprocess.run(cmd_args, shell=True)
-    sys.exit(0)
+    result = subprocess.run(cmd_args)
+    sys.exit(result.returncode)
 
 
 def set_download_path_in_chrome(remaining_args: list[str]):
@@ -565,8 +582,8 @@ def set_download_path_in_chrome(remaining_args: list[str]):
         get_feature_path("set_download_path_in_chrome.py"),
     ]
     cmd_args.extend(remaining_args)
-    subprocess.run(cmd_args, shell=True)
-    sys.exit(0)
+    result = subprocess.run(cmd_args)
+    sys.exit(result.returncode)
 
 
 def create_folders_in_path(remaining_args: list[str]):
@@ -575,8 +592,8 @@ def create_folders_in_path(remaining_args: list[str]):
         get_feature_path("create_folders_in_path.py"),
     ]
     cmd_args.extend(remaining_args)
-    subprocess.run(cmd_args, shell=True)
-    sys.exit(0)
+    result = subprocess.run(cmd_args)
+    sys.exit(result.returncode)
 
 
 def create_linear_path(remaining_args: list[str]):
@@ -613,8 +630,8 @@ def rename_files(remaining_args: list[str]):
         get_feature_path("rename_files.py"),
     ]
     cmd_args.extend(remaining_args)
-    subprocess.run(cmd_args, shell=True)
-    sys.exit(0)
+    result = subprocess.run(cmd_args)
+    sys.exit(result.returncode)
 
 
 def delete_files(remaining_args: list[str]):
@@ -623,8 +640,8 @@ def delete_files(remaining_args: list[str]):
         get_feature_path("delete_files.py"),
     ]
     cmd_args.extend(remaining_args)
-    subprocess.run(cmd_args, shell=True)
-    sys.exit(0)
+    result = subprocess.run(cmd_args)
+    sys.exit(result.returncode)
 
 
 def keep_files(remaining_args: list[str]):
@@ -633,8 +650,8 @@ def keep_files(remaining_args: list[str]):
         get_feature_path("keep_files_with_ext.py"),
     ]
     cmd_args.extend(remaining_args)
-    subprocess.run(cmd_args, shell=True)
-    sys.exit(0)
+    result = subprocess.run(cmd_args)
+    sys.exit(result.returncode)
 
 
 def print_feature_description(cmd_type: str | None, action: str | None):
@@ -647,8 +664,8 @@ def print_feature_description(cmd_type: str | None, action: str | None):
     if action:
         cmd_args.extend(["--action", action])
 
-    subprocess.run(cmd_args, shell=True)
-    sys.exit(0)
+    result = subprocess.run(cmd_args, check=False)
+    sys.exit(result.returncode)
 
 
 def cmd_tunnel(action, remaining_args):
@@ -698,8 +715,8 @@ def py_setup_venv():
         get_feature_path("setup_venv_in_project.py"),
     ]
 
-    subprocess.run(cmd_args, shell=True)
-    sys.exit(0)
+    result = subprocess.run(cmd_args)
+    sys.exit(result.returncode)
 
 
 def edit_to_command():
@@ -707,8 +724,8 @@ def edit_to_command():
         "python",
         get_feature_path("edit_to_command.py"),
     ]
-    subprocess.run(cmd_args, shell=True)
-    sys.exit(0)
+    result = subprocess.run(cmd_args)
+    sys.exit(result.returncode)
 
 
 def edit_useful_commands():
@@ -716,8 +733,8 @@ def edit_useful_commands():
         "notepad",
         get_content_path("note.txt"),
     ]
-    subprocess.run(cmd_args, shell=True)
-    sys.exit(0)
+    result = subprocess.run(cmd_args)
+    sys.exit(result.returncode)
 
 
 def gen_qr_image():
@@ -725,8 +742,8 @@ def gen_qr_image():
         "python",
         get_feature_path("gen_qr_image.py"),
     ]
-    subprocess.run(cmd_args, shell=True)
-    sys.exit(0)
+    result = subprocess.run(cmd_args)
+    sys.exit(result.returncode)
 
 
 def keep_server_awake(remaining_args):
@@ -735,8 +752,8 @@ def keep_server_awake(remaining_args):
         get_feature_path("keep_server_awake.py"),
     ]
     cmd_args.extend(remaining_args)
-    subprocess.run(cmd_args, shell=True)
-    sys.exit(0)
+    result = subprocess.run(cmd_args)
+    sys.exit(result.returncode)
 
 
 def keep_screen():
@@ -744,8 +761,8 @@ def keep_screen():
         "python",
         get_feature_path("keep_screen.py"),
     ]
-    subprocess.run(cmd_args, shell=True)
-    sys.exit(0)
+    result = subprocess.run(cmd_args)
+    sys.exit(result.returncode)
 
 
 def srt_count_lines(remaining_args):
@@ -754,8 +771,8 @@ def srt_count_lines(remaining_args):
         get_feature_path("srt_count_line.py"),
     ]
     cmd_args.extend(remaining_args)
-    subprocess.run(cmd_args, shell=True)
-    sys.exit(0)
+    result = subprocess.run(cmd_args)
+    sys.exit(result.returncode)
 
 
 def print_folder_tree(remaining_args):
@@ -961,6 +978,22 @@ def cmd_notify(action, remaining_args):
     sys.exit(result.returncode)
 
 
+def cmd_dev(action, remaining_args):
+    cmd_args = [
+        "python",
+        get_feature_path("dev", "dev_cli.py"),
+    ]
+    if action is not None:
+        cmd_args.append(action)
+    cmd_args.extend(remaining_args)
+
+    result = subprocess.run(
+        cmd_args,
+        check=False,
+    )
+    sys.exit(result.returncode)
+
+
 
 def dispatch_command(
     feature_args: list[str],
@@ -1129,6 +1162,25 @@ def dispatch_command(
         elif action_included not in valid_actions:
             raise InvalidActionError(type_included, action_included, valid_actions)
         cmd_notify(action_included, remaining_args)
+    elif type_included == MOD_TYPE_DEV:
+        valid_actions = [
+            MOD_DEV_AROID_CONTROL,
+            MOD_DEV_AROID_KEEP,
+            MOD_DEV_AROID_SHUT,
+            MOD_DEV_SCRCPY_EXIT,
+        ]
+        accepted_actions = set(valid_actions) | {
+            MOD_DEV_AROID_CTRL,
+            MOD_DEV_AROID_SCRCPY,
+            MOD_DEV_SCRCPY_QUIT,
+        }
+        if action_included is None:
+            raise MissingActionError(type_included, valid_actions)
+        elif action_included not in accepted_actions:
+            raise InvalidActionError(type_included, action_included, valid_actions)
+        cmd_dev(action_included, remaining_args)
+    elif type_included == MOD_TYPE_AROIDKEEP:
+        cmd_dev(MOD_DEV_AROID_KEEP, feature_args[1:])
     elif type_included == MOD_TYPE_CODE:
 
         valid_actions = [
@@ -1406,12 +1458,16 @@ if __name__ == "__main__":
     try:
         raw_args = sys.argv[1:]
 
-        # --- Tách dispatcher flags (chỉ giữ --info / --des) ---
+        # --- Help toàn cục khi đứng một mình: mod -h | mod --help ---
+        if len(raw_args) == 1 and raw_args[0] in ("-h", "--help"):
+            print_help()
+
+        # --- Tách dispatcher flags (--info / --des, và --help khi đi kèm lệnh) ---
         info_flag = False
         feature_args = []
 
         for arg in raw_args:
-            if arg in ("--info", "--des"):
+            if arg in ("--info", "--des", "--help"):
                 info_flag = True
             else:
                 feature_args.append(arg)
@@ -1429,8 +1485,8 @@ if __name__ == "__main__":
             sys.exit(0)
 
         type_included = feature_args[0]
-        # --- Help: mod -h | mod --help ---
-        if type_included in ("-h", "--help"):
+        # --- Help toàn cục với -h ---
+        if type_included == "-h":
             print_help()
 
         # --- Thực thi lệnh trực tiếp ---

@@ -1,11 +1,19 @@
+import os
 import subprocess
+import sys
+
+os.environ.setdefault("PYTHONIOENCODING", "utf-8")
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 def get_systeminfo_output():
     try:
         output = subprocess.check_output("systeminfo", shell=True, encoding="utf-8")
         return output
     except Exception as e:
-        print(">>> Error running systeminfo:", e)
+        print(f"\033[91m❌ Lỗi khi chạy systeminfo:\033[0m {e}")
         return ""
 
 def get_cpu_output():
@@ -13,7 +21,7 @@ def get_cpu_output():
         output = subprocess.check_output("wmic cpu get name", shell=True, encoding="utf-8")
         return output
     except Exception as e:
-        print(">>> Error running wmic cpu get name:", e)
+        print(f"\033[91m❌ Lỗi khi chạy wmic cpu get name:\033[0m {e}")
         return ""
 
 def get_ipconfig_output():
@@ -21,7 +29,7 @@ def get_ipconfig_output():
         output = subprocess.check_output("ipconfig", shell=True, encoding="utf-8")
         return output
     except Exception as e:
-        print(">>> Error running ipconfig:", e)
+        print(f"\033[91m❌ Lỗi khi chạy ipconfig:\033[0m {e}")
         return ""
 
 if __name__ == "__main__":

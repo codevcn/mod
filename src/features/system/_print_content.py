@@ -1,19 +1,39 @@
+import os
 import sys
 from pathlib import Path
 
+os.environ.setdefault("PYTHONIOENCODING", "utf-8")
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from configs.paths import CONTENTS_FOLDER
-
-content_filename = sys.argv[1]
-if not content_filename:
-    print(">>> Error: No content filename provided.")
-    sys.exit(1)
-
-help_file = f"{CONTENTS_FOLDER}/{content_filename}"
+from utils.errors import ModCLIError, handle_cli_error
 
 if __name__ == "__main__":
+    if len(sys.argv) < 2 or not sys.argv[1].strip():
+        handle_cli_error(
+            ModCLIError(
+                title="Thiếu tên tệp nội dung",
+                reason="Không có tên tệp nội dung nào được truyền vào `_print_content.py`.",
+                suggestion="Truyền tên tệp hợp lệ trong `src/contents/` (ví dụ: `help.txt`).",
+            )
+        )
+
+    content_filename = sys.argv[1].strip()
+    help_file = f"{CONTENTS_FOLDER}/{content_filename}"
+
     try:
         with open(help_file, "r", encoding="utf-8") as f:
             print(f.read())
     except Exception as e:
-        print(">>> Error reading help file:", e)
+        handle_cli_error(
+            ModCLIError(
+                title="Không thể đọc tệp nội dung",
+                reason=f"Đọc tệp `{help_file}` thất bại.",
+                suggestion="Kiểm tra lại sự tồn tại và quyền truy cập của tệp trong `src/contents/`.",
+                details=str(e),
+            )
+        )

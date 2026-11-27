@@ -33,8 +33,9 @@
 - 🗜️ **Nén Mã Nguồn Dự Án Thông Minh:** Nén dự án theo timestamp (`mod compress`), nén thư mục bất kỳ hỗ trợ bộ lọc `.compressignore` hoặc cấu hình JSON (`include-items`, `exclude-items`).
 - 🔍 **Tìm Kiếm File & Folder DFS Tối Ưu:** Thuật toán DFS không đệ quy cắt tỉa thông minh hơn 15 loại thư mục rác (`node_modules`, `.git`, `.venv`...), hỗ trợ tìm kiếm substring hoặc wildcard (`mod find file/folder`).
 - 🔔 **Hệ Thống Thông Báo Đa Kênh:** Gửi thông báo tới app điện thoại Ntfy, Telegram Bot hoặc Windows Toast Notification kèm âm thanh cá nhân (`.mp3`/`.wav`) vượt qua sandbox UWP của Windows (`mod notify`, `mod toast`).
-- 💻 **Chế Độ Tương Tác REPL:** Giao diện dòng lệnh thời gian thực (`mod`) với tính năng Tab Autocomplete xoay vòng Type/Action và duyệt lịch sử lệnh bàn phím.
-- 📖 **Hệ Thống Tra Cứu Tự Tài Liệu Hóa:** Tra cứu chi tiết từng lệnh ngay tại CLI với cờ `--info` (lấy dữ liệu từ `src/contents/app_features.yml`) hoặc xem tóm tắt với `mod --help`.
+- 📱 **Tiện Ích Dev & Android ADB / scrcpy:** Bật/tắt giữ sáng màn hình Android qua ADB kèm xác minh tự động (`mod dev aroid-keep`, `mod aroidkeep`, `mod dev aroid-shut`), mở điều khiển màn hình PC qua `scrcpy` (`mod dev aroid-control`), hỗ trợ chọn thiết bị theo STT khi cắm nhiều máy và dọn sạch tiến trình (`mod dev scrcpy-exit`).
+- 💻 **Chế Độ Tương Tác REPL:** Giao diện dòng lệnh thời gian thực (`mod`) thông báo trạng thái bắt đầu/thoát phiên, hỗ trợ Tab Autocomplete xoay vòng Type/Action và duyệt lịch sử lệnh bàn phím.
+- 🩺 **Chẩn Đoán & Tự Tài Liệu Hóa:** Kiểm tra toàn diện môi trường, dependencies, CLI ngoài và đồng bộ registry (`mod doctor`), tra cứu chi tiết từng lệnh với `--info` / `--help` hoặc tìm kiếm nhanh với `mod seek` / `mod ls`.
 
 ---
 
@@ -63,6 +64,7 @@
 - **Git:** Đã cài đặt và có trong `PATH` (phục vụ nhóm lệnh `mod git`).
 - **VSCode:** Đã cấu hình lệnh CLI `code` trong `PATH`.
 - **rclone (Tùy chọn):** Cần thiết nếu sử dụng các tính năng Google Drive (`mod gdrive`).
+- **adb & scrcpy (Tùy chọn):** Cần thiết nếu sử dụng nhóm lệnh Android trong `mod dev` / `mod aroidkeep`.
 - **BurntToast (Tùy chọn):** Module PowerShell hỗ trợ Toast Notification (`Install-Module -Name BurntToast -Scope CurrentUser`).
 
 ---
@@ -162,7 +164,7 @@ src/main.py (Central Dispatcher)
 ## Cú Pháp & Quy Tắc Dòng Lệnh
 
 ```bash
-mod <type> [action] [arguments...] [--info]
+mod <type> [action] [arguments...] [--info | --help]
 ```
 
 ### Cờ Điều Phối Toàn Cục (Dispatcher Flags):
@@ -170,7 +172,7 @@ mod <type> [action] [arguments...] [--info]
 | :--- | :--- |
 | `-v`, `--version` | In thông tin phiên bản chính thức và mô tả công cụ. |
 | `--info`, `--des` | In mô tả chi tiết, cú pháp, tóm tắt và điều kiện thực thi của lệnh lấy từ catalog YAML. |
-| `-h`, `--help` | In bảng trợ giúp tóm tắt toàn bộ câu lệnh của hệ thống. |
+| `-h`, `--help` | Đứng một mình (`mod --help` / `mod -h`): in bảng trợ giúp tổng quát. Đi kèm `<type>` hoặc `<type> <action>`: hoạt động như alias của `--info`. |
 
 ---
 
@@ -275,8 +277,8 @@ mod find folder [path] --name "src" # Tìm thư mục theo tên/wildcard trong d
 
 ### 9. Nhóm `compress` - Nén Dự Án Thông Minh
 ```bash
-mod compress [output_path]          # Nén toàn bộ dự án hiện tại thành mod-{timestamp}.zip (lọc theo .compressignore)
-mod compress folder <path> [-i .ci] # Nén thư mục cục bộ chỉ định theo file ignore hoặc cấu hình JSON
+mod compress [output_path]          # Nén dự án thành mod-{timestamp}.zip (hỗ trợ % / ETA & hủy bằng q/Esc/Ctrl+C)
+mod compress folder <path> [-i .ci] # Nén thư mục cục bộ theo .compressignore hoặc JSON (hỗ trợ % / ETA & hủy an toàn)
 mod compress init-ignore <path>     # Khởi tạo file .compressignore mẫu với các rule tùy chọn
 ```
 
@@ -319,12 +321,22 @@ mod py env                          # Thiết lập toàn diện venv Python, n�
 mod init                            # Chạy batch script dọn dẹp task Windows ngầm và bật Unikey
 ```
 
-### 13. Tra Cứu & Liệt Kê Lệnh Siêu Tốc (`seek`, `list`, `ls`)
+### 13. Nhóm `dev` & `aroidkeep` - Công Cụ Dev & Điều Khiển Android (`adb`, `scrcpy`)
+```bash
+mod dev aroid-keep [--connection usb] [-s <serial>] # Bật giữ sáng màn hình Android qua ADB & verify stay_on_while_plugged_in (hiện menu chọn kết nối/thiết bị nếu thiếu cờ)
+mod aroidkeep [--connection usb] [-s <serial>]      # Alias rút gọn cấp 1 của 'mod dev aroid-keep'
+mod dev aroid-shut [-s <serial>]                    # Tắt giữ sáng màn hình Android qua ADB (svc power stayon false -> 0)
+mod dev aroid-control [-s <serial>] [scrcpy_flags]  # Mở scrcpy điều khiển điện thoại trên PC (alias: aroid-ctrl, aroid-scrcpy)
+mod dev scrcpy-exit                                 # Hủy tất cả tiến trình scrcpy đang chạy (alias: mod dev scrcpy-quit)
+```
+
+### 14. Tra Cứu, Liệt Kê & Chẩn Đoán (`seek`, `list`, `ls`, `doctor`)
 ```bash
 mod seek <keyword>                  # Tìm kiếm các type & action chứa từ khóa kèm ý nghĩa (case-insensitive)
 mod ls                              # Liệt kê danh sách tất cả các type và action hiện có (chỉ tên)
 mod ls -k <keyword>                 # Lọc danh sách type và action theo từ khóa (chỉ tên, hỗ trợ -k, --key)
 mod list --key <keyword>            # Alias của mod ls
+mod doctor [--strict] [--verbose]   # Chẩn đoán Python, dependencies, CLI ngoài (adb, scrcpy...), .env, paths & đồng bộ registry
 ```
 
 ---

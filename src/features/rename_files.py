@@ -1,13 +1,27 @@
 import os
 import sys
 import re
+from pathlib import Path
+
+os.environ.setdefault("PYTHONIOENCODING", "utf-8")
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from utils.errors import ModCLIError, handle_cli_error
 
 
 def validate_inputs():
     if len(sys.argv) < 2:
-        print(">>> Lỗi: Cần truyền ít nhất 1 tham số (folder_path).")
-        print('>>> Cách dùng: python rename_files.py "<folder_path>" ["<prefix>"]')
-        return False
+        handle_cli_error(
+            ModCLIError(
+                title="Thiếu đường dẫn thư mục cần đổi tên",
+                reason="Lệnh `mod file rename` yêu cầu truyền ít nhất tham số `<folder_path>`.",
+                suggestion='Ví dụ: `mod file rename "D:/D-Documents/Làm về TikTok" "tiktok"`',
+            )
+        )
     return True
 
 
@@ -48,8 +62,13 @@ def main():
     prefix = sys.argv[2].strip() if len(sys.argv) >= 3 else ""
 
     if not os.path.isdir(folder_path):
-        print(f">>> Lỗi: Thư mục không tồn tại: {folder_path}")
-        sys.exit(1)
+        handle_cli_error(
+            ModCLIError(
+                title="Thư mục không tồn tại",
+                reason=f"Đường dẫn `{folder_path}` không tồn tại hoặc không phải là thư mục.",
+                suggestion="Kiểm tra lại tính chính xác của đường dẫn thư mục cần đổi tên.",
+            )
+        )
 
     # Chỉ lấy các file con cấp 1 (không đệ quy vào thư mục con)
     files = [

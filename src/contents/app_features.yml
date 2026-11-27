@@ -1,14 +1,14 @@
 mod_tool:
-  # Dispatcher chỉ xử lý flag --info, mọi args sau action được forward cho feature.
+  # Dispatcher xử lý --info (--des) và --help (alias --info khi đi kèm <type>/<action>), mọi args còn lại forward cho feature.
   dispatcher_flags:
     - flag: "-v / --version"
       description: "In thông tin phiên bản hiện tại và mô tả công cụ bằng tiếng Anh."
-    - flag: "--info / --des"
-      description: "In mô tả chi tiết command."
+    - flag: "--info / --des / --help"
+      description: "In mô tả chi tiết cho lệnh hiện tại (riêng `mod --help` hoặc `mod -h` đứng một mình in `help.txt`)."
 
   feature_flags:
     - flag: "-h / --help"
-      description: "In help ra terminal (đặt ở vị trí type)."
+      description: "Đứng một mình (`mod -h` / `mod --help`) để in help tổng hợp; dùng `--help` sau `<type>`/`<action>` như alias của `--info`."
     - flag: "-m / --message"
       description: "Truyền commit message cho git commit. Do _git.py tự parse."
     - flag: "-d / --deep"
@@ -819,6 +819,47 @@ mod_tool:
           summary: "Kiểm tra Python runtime, các gói trong requirements.txt, CLI ngoài, biến .env, paths.py và tính đồng bộ giữa các registry."
           details: "Chạy chuỗi kiểm tra read-only gồm 5 nhóm: (1) Python >= 3.12, UTF-8, mod/py/python trong PATH và tệp lõi; (2) Toàn bộ dependencies trong requirements.txt; (3) Công cụ CLI ngoài (git, powershell, code, cloudflared, rclone); (4) File .env và các khóa tích hợp (không lộ secret); (5) Tóm tắt paths.py và đối chiếu đồng bộ VALID_TYPES, TYPE_ACTION_MAP, TYPE_DESCRIPTIONS và app_features.yml. Dùng `--verbose` để xem chi tiết đường dẫn chưa tồn tại và `--strict` để trả về exit code 1 khi có cảnh báo."
           conditions: "Không có điều kiện đặc biệt."
+
+    - name: "dev"
+      description: "Công cụ hỗ trợ lập trình viên & thiết bị ADB"
+      actions:
+        - id: "ACTION 69"
+          title: "Giữ màn hình Android luôn sáng khi cắm sạc (ADB)"
+          command: "mod dev aroid-keep [--connection <usb|ac|wireless|all>] [-s <serial>]"
+          summary: "Bật chế độ giữ màn hình thiết bị Android luôn sáng qua ADB (`adb shell svc power stayon <type>`) và xác minh lại cấu hình."
+          details: "Thực thi `adb shell svc power stayon <type>` và kiểm tra lại `adb shell settings get global stay_on_while_plugged_in` (ví dụ `usb` khớp giá trị `2`, `ac` = `1`, `wireless` = `4`, `all` = `7`). Nếu không truyền `--connection`, tool mở menu tương tác đánh số thứ tự để chọn (`usb`, `ac`, `wireless`, `all`). Nếu có nhiều thiết bị ADB cùng kết nối và chưa truyền `-s/--serial`, tool tự động mở menu chọn thiết bị."
+          conditions: "Yêu cầu công cụ `adb` trong PATH và thiết bị Android đã bật USB Debugging."
+
+        - id: "ACTION 70"
+          title: "Tắt chế độ giữ sáng màn hình Android khi cắm sạc (ADB)"
+          command: "mod dev aroid-shut [--connection <type>] [-s <serial>]"
+          summary: "Tắt chế độ giữ màn hình Android luôn sáng khi cắm sạc qua ADB (`adb shell svc power stayon false`) và xác minh về `0`."
+          details: "Chạy thẳng `adb shell svc power stayon false` (không cần hỏi menu `--connection`) rồi kiểm tra `adb shell settings get global stay_on_while_plugged_in` trả về `0`. Hỗ trợ cờ `-s/--serial` hoặc menu chọn thiết bị theo STT khi có nhiều thiết bị ADB kết nối cùng lúc."
+          conditions: "Yêu cầu công cụ `adb` trong PATH và thiết bị Android đã bật USB Debugging."
+
+        - id: "ACTION 71"
+          title: "Điều khiển điện thoại Android trên máy tính (scrcpy)"
+          command: "mod dev aroid-control (aroid-ctrl | aroid-scrcpy) [-s <serial>] [scrcpy_flags...]"
+          summary: "Mở cửa sổ `scrcpy` để hiển thị và điều khiển thiết bị Android trực tiếp từ màn hình máy tính."
+          details: "Kiểm tra `scrcpy` và tự động xác định thiết bị ADB sẵn sàng qua `adb devices` (hoặc mở menu chọn theo STT khi có nhiều thiết bị nếu chưa truyền `-s/--serial`), sau đó chạy `scrcpy -s <serial>` và truyền nguyên vẹn mọi cờ bổ sung sang `scrcpy` (như `-w`, `-S`, `--no-audio`, `--max-size 1080`). Có 2 alias rút gọn là `aroid-ctrl` và `aroid-scrcpy`."
+          conditions: "Yêu cầu công cụ `scrcpy` và `adb` trong PATH; thiết bị Android đã bật USB Debugging."
+
+        - id: "ACTION 72"
+          title: "Hủy tất cả tiến trình scrcpy đang chạy"
+          command: "mod dev scrcpy-exit (scrcpy-quit)"
+          summary: "Tìm và kết thúc toàn bộ các tiến trình `scrcpy` hiện đang chạy trên hệ thống."
+          details: "Kiểm tra các tiến trình `scrcpy` đang hoạt động (dùng `tasklist` / `taskkill /F /IM scrcpy.exe /T` trên Windows hoặc `pgrep` / `pkill` trên POSIX) và hủy toàn bộ một lượt. Có alias rút gọn là `scrcpy-quit`."
+          conditions: "Không yêu cầu tham số bổ sung."
+
+    - name: "aroidkeep"
+      description: "Giữ màn hình Android luôn sáng khi sạc (alias mod dev aroid-keep)"
+      actions:
+        - id: "ACTION 69b"
+          title: "Giữ màn hình Android luôn sáng khi sạc (Alias)"
+          command: "mod aroidkeep [--connection <usb|ac|wireless|all>] [-s <serial>] | mod dev aroid-keep [...]"
+          summary: "Chạy nhanh lệnh giữ sáng màn hình Android qua ADB (alias rút gọn của `mod dev aroid-keep`)."
+          details: "Chuyển tiếp toàn bộ cờ (`--connection`, `-s/--serial`) sang `mod dev aroid-keep` để chạy `adb shell svc power stayon <type>` và kiểm tra lại `stay_on_while_plugged_in`. Nếu không truyền `--connection`, mở menu chọn tương tác theo số thứ tự."
+          conditions: "Yêu cầu công cụ `adb` trong PATH và thiết bị Android đã bật USB Debugging."
 
 config:
 
