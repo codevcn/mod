@@ -85,7 +85,26 @@ if (-not (Test-Path $SetupExe)) {
 $FileInfo = Get-Item $SetupExe
 $SizeMB = [math]::Round(($FileInfo.Length / 1MB), 2)
 $Hash = (Get-FileHash -Path $SetupExe -Algorithm SHA256).Hash
+
+$AppDistDir = Join-Path $RepoRoot "dist\ModCLI"
+$PortableZip = Join-Path $InstallerOutDir "ModCLI-Portable-v$AppVersion-win64.zip"
+if (Test-Path $PortableZip) {
+    Remove-Item -Force $PortableZip
+}
+Compress-Archive -Path $AppDistDir -DestinationPath $PortableZip -CompressionLevel Optimal
+$ZipInfo = Get-Item $PortableZip
+$ZipSizeMB = [math]::Round(($ZipInfo.Length / 1MB), 2)
+$ZipHash = (Get-FileHash -Path $PortableZip -Algorithm SHA256).Hash
+
+$ChecksumFile = Join-Path $InstallerOutDir "SHA256SUMS.txt"
+$ChecksumLines = @(
+    "$($Hash.ToLowerInvariant())  $($FileInfo.Name)",
+    "$($ZipHash.ToLowerInvariant())  $($ZipInfo.Name)"
+)
+[System.IO.File]::WriteAllLines($ChecksumFile, $ChecksumLines, [System.Text.UTF8Encoding]::new($false))
+
 Write-Host "Installer build completed successfully:" -ForegroundColor Green
-Write-Host "  Output : $SetupExe"
-Write-Host "  Size   : $SizeMB MB"
-Write-Host "  SHA256 : $Hash"
+Write-Host "  Installer : $SetupExe ($SizeMB MB)"
+Write-Host "  Portable  : $PortableZip ($ZipSizeMB MB)"
+Write-Host "  Checksums : $ChecksumFile"
+Write-Host "  SHA256(Setup) : $Hash"
