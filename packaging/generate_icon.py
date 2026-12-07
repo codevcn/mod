@@ -1,4 +1,4 @@
-"""Sinh biểu tượng chính thức 'Modular Grid Prompt' cho Mod CLI (.ico & .png) bằng Pillow."""
+"""Sinh biểu tượng chính thức 'Modular Grid Prompt' đơn sắc trắng cho Mod CLI (.ico & .png) bằng Pillow."""
 
 from __future__ import annotations
 
@@ -10,71 +10,75 @@ from PIL import Image, ImageDraw
 def render_modular_grid_prompt(size: int = 1024) -> Image.Image:
     """
     Vẽ logo chính thức 'Modular Grid Prompt' (tương ứng `mod-badge-dark.svg`)
-    trên canvas phân giải cao (`1024x1024` mặc định) với hệ tọa độ tỷ lệ 0..100.
+    phiên bản đơn sắc trắng (#F8FAFC) trên nền squircle tối (#0F172A).
     """
     canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     draw = ImageDraw.Draw(canvas)
     s = size / 100.0
+    glyph_scale = 0.82
+    white = (248, 250, 252, 255)
+
+    def bg_pt(v: float) -> float:
+        return v * s
 
     def pt(v: float) -> float:
-        return v * s
+        return (50.0 + (v - 50.0) * glyph_scale) * s
+
+    def sc(v: float) -> float:
+        return v * glyph_scale * s
 
     # 1. Nền squircle tối (#0F172A) với viền tinh gọn (#1E293B)
     draw.rounded_rectangle(
-        [(pt(4), pt(4)), (pt(96), pt(96))],
-        radius=pt(22),
+        [(bg_pt(4), bg_pt(4)), (bg_pt(96), bg_pt(96))],
+        radius=bg_pt(22),
         fill=(15, 23, 42, 255),
         outline=(30, 41, 59, 255),
-        width=max(2, round(pt(2))),
+        width=max(2, round(bg_pt(2))),
     )
 
-    # 2. Dấu nhắc '>' bên trái (cyan sáng #22D3EE)
+    # 2. Dấu nhắc '>' bên trái (#F8FAFC)
     draw.line(
-        [(pt(21), pt(30)), (pt(42), pt(50)), (pt(21), pt(70))],
-        fill=(34, 211, 238, 255),
-        width=max(2, round(pt(9.5))),
+        [(pt(19), pt(26)), (pt(44), pt(50)), (pt(19), pt(74))],
+        fill=white,
+        width=max(2, round(sc(11))),
         joint="curve",
     )
-    cap_r = pt(4.75)
-    for cx, cy in ((21, 30), (42, 50), (21, 70)):
+    cap_r = sc(5.5)
+    for cx, cy in ((19, 26), (44, 50), (19, 74)):
         draw.ellipse(
             [(pt(cx) - cap_r, pt(cy) - cap_r), (pt(cx) + cap_r, pt(cy) + cap_r)],
-            fill=(34, 211, 238, 255),
+            fill=white,
         )
 
-    # 3. Lưới mô-đun 2x2 bên phải
-    # [0,0] Trắng sáng đặc (#F8FAFC)
+    # 3. Lưới mô-đun 2x2 bên phải (#F8FAFC)
     draw.rounded_rectangle(
-        [(pt(53), pt(26)), (pt(64), pt(37))],
-        radius=pt(2.8),
-        fill=(248, 250, 252, 255),
+        [(pt(56), pt(22)), (pt(68.5), pt(34.5))],
+        radius=sc(3),
+        fill=white,
     )
-    # [1,0] Viền cyan (#22D3EE)
     draw.rounded_rectangle(
-        [(pt(68), pt(26)), (pt(79), pt(37))],
-        radius=pt(2.8),
-        outline=(34, 211, 238, 255),
-        width=max(2, round(pt(2.6))),
+        [(pt(73.5), pt(22)), (pt(86), pt(34.5))],
+        radius=sc(3),
+        outline=white,
+        width=max(2, round(sc(3))),
     )
-    # [0,1] Viền cyan (#22D3EE)
     draw.rounded_rectangle(
-        [(pt(53), pt(41)), (pt(64), pt(52))],
-        radius=pt(2.8),
-        outline=(34, 211, 238, 255),
-        width=max(2, round(pt(2.6))),
+        [(pt(56), pt(39.5)), (pt(68.5), pt(52))],
+        radius=sc(3),
+        outline=white,
+        width=max(2, round(sc(3))),
     )
-    # [1,1] Xanh ngọc đặc (#34D399)
     draw.rounded_rectangle(
-        [(pt(68), pt(41)), (pt(79), pt(52))],
-        radius=pt(2.8),
-        fill=(52, 211, 153, 255),
+        [(pt(73.5), pt(39.5)), (pt(86), pt(52))],
+        radius=sc(3),
+        fill=white,
     )
 
-    # 4. Thanh lệnh '_' phía dưới (#34D399)
+    # 4. Thanh lệnh '_' phía dưới (#F8FAFC)
     draw.rounded_rectangle(
-        [(pt(53), pt(63)), (pt(79), pt(71.5))],
-        radius=pt(4.25),
-        fill=(52, 211, 153, 255),
+        [(pt(56), pt(64)), (pt(86), pt(74))],
+        radius=sc(5),
+        fill=white,
     )
 
     return canvas
@@ -95,7 +99,7 @@ def build_icon(output_path: Path, png_output: Path | None = None, png_size: int 
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Generate Modular Grid Prompt icons for Mod CLI.")
+    parser = argparse.ArgumentParser(description="Generate white Modular Grid Prompt icons for Mod CLI.")
     parser.add_argument(
         "--ico",
         type=Path,
@@ -112,7 +116,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     build_icon(args.ico, png_output=args.png, png_size=args.png_size)
-    print(f"Generated Modular Grid Prompt icon: {args.ico}")
+    print(f"Generated white Modular Grid Prompt icon: {args.ico}")
     if args.png is not None:
         print(f"Generated PNG export ({args.png_size}px): {args.png}")
     return 0

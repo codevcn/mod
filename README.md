@@ -8,11 +8,11 @@
 
 <p align="center">
   <a href="https://github.com/codevcn/mod/releases/latest">
-    <img src="https://img.shields.io/badge/release-v1.0.1-22d3ee?style=flat-square&logo=github" alt="Release v1.0.1">
+    <img src="https://img.shields.io/badge/release-v1.0.2-0f172a?style=flat-square&logo=github" alt="Release v1.0.2">
   </a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20(x64)-0078D6?style=flat-square&logo=windows" alt="Windows x64">
   <img src="https://img.shields.io/badge/python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12+">
-  <img src="https://img.shields.io/badge/installer-PyInstaller%20%2B%20Inno%20Setup-34d399?style=flat-square" alt="PyInstaller + Inno Setup">
+  <img src="https://img.shields.io/badge/installer-PyInstaller%20%2B%20Inno%20Setup-0f172a?style=flat-square" alt="PyInstaller + Inno Setup">
   <a href="./LICENSE">
     <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT License">
   </a>
@@ -28,7 +28,7 @@
 
 ## Tính Năng Nổi Bật
 
-- **Đóng gói độc lập cho người dùng cuối (Standalone Windows Installer):** Phát hành dưới dạng PyInstaller `--onedir` (`mod.exe` + worker nền `modw.exe`) kèm bộ cài Inno Setup (`ModCLI-Setup-v1.0.1.exe`) — chạy ngay không cần cài sẵn Python.
+- **Đóng gói độc lập cho người dùng cuối (Standalone Windows Installer):** Phát hành dưới dạng PyInstaller `--onedir` (`mod.exe` + worker nền `modw.exe`) kèm bộ cài Inno Setup (`ModCLI-Setup-v1.0.2.exe`) — chạy ngay không cần cài sẵn Python.
 - **Cô lập cấu hình 2 tầng (Zero Hardcoded Paths):** Toàn bộ tài nguyên chỉ đọc nằm trong gói cài đặt, còn cấu hình người dùng (`setup-config.json`, `.env`, `.mod_history`, alias, note) lưu tách biệt trong `%APPDATA%\ModCLI` và quản lý qua `mod setup-config`.
 - **Điều phối In-Process & REPL thông minh:** Hơn 50 entrypoint tính năng đăng ký tĩnh trong `features/registry.py`, chạy trực tiếp trong tiến trình với Tab Autocomplete đa tầng và lịch sử phím `↑`/`↓`.
 - **Quản lý AI Skills & MCP Servers:** Cài đặt và bật/tắt tự động gọi cho `.agents/skills` theo project hoặc Global AI Agent (`Antigravity`, `OpenAI Codex`, `Claude Code`), quản lý file cấu hình MCP.
@@ -84,7 +84,7 @@
 
 ### Cách 1: Cài đặt cho người dùng cuối (Khuyến nghị)
 
-1. Tải về **`ModCLI-Setup-v1.0.1.exe`** (hoặc bản giải nén tay **`ModCLI-Portable-v1.0.1-win64.zip`**) từ [GitHub Releases](https://github.com/codevcn/mod/releases/latest).
+1. Tải về **`ModCLI-Setup-v1.0.2.exe`** (hoặc bản giải nén tay **`ModCLI-Portable-v1.0.2-win64.zip`**) từ [GitHub Releases](https://github.com/codevcn/mod/releases/latest).
 2. Chạy trình cài đặt:
    - Mặc định cài cho người dùng hiện tại tại `%LOCALAPPDATA%\Programs\ModCLI` (không yêu cầu quyền Admin), hoặc chọn cài cho mọi người dùng nếu chạy với quyền nâng cao.
    - Tích tùy chọn **Add Mod CLI install folder to PATH** (bật sẵn) để gọi lệnh `mod` ở mọi thư mục; tùy chọn thêm shortcut Desktop `unlock.bat` nếu dùng tính năng khóa bàn phím.
@@ -96,7 +96,7 @@
    ```
    Ví dụ kết quả mong đợi khi chạy `mod --version`:
    ```text
-   Mod CLI (mod) v1.0.1 - A modular automation and developer productivity CLI tool.
+   Mod CLI (mod) v1.0.2 - A modular automation and developer productivity CLI tool.
    ```
 
 ### Cách 2: Thiết lập phát triển từ mã nguồn (Dev Mode)
@@ -153,7 +153,7 @@ mod/
 │   │   ├── setup_config.py          # Schema & resolver cho setup-config.json
 │   │   ├── build_profile.py         # Tách hành vi Dev Mode vs Packaged Mode
 │   │   ├── paths.py                 # Xuất hằng số đường dẫn cho toàn bộ feature
-│   │   └── version.py               # Single Source of Truth cho phiên bản (`1.0.1`)
+│   │   └── version.py               # Single Source of Truth cho phiên bản (`1.0.2`)
 │   ├── contents/                    # Dữ liệu Read-Only (help.txt, app_features.yml, note.txt...)
 │   ├── utils/
 │   │   ├── inprocess.py             # Chạy feature in-process & làm mới path bindings
