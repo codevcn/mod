@@ -70,7 +70,6 @@ d:\D-Documents\TOOLs\mod\
 │   └── diagrams/                       # Sơ đồ kiến trúc hệ thống trực quan (HTML)
 └── src/
     ├── main.py                         # Central Dispatcher (Bộ điều phối trung tâm)
-    ├── cmd/                            # Batch script tiện ích hệ điều hành (init.cmd...)
     ├── configs/                        # Cấu hình hệ thống
     │   ├── paths.py                    # Quản lý tập trung toàn bộ đường dẫn nội bộ và ngoài máy
     │   └── version.py                  # Metadata phiên bản chuẩn hóa của Mod CLI

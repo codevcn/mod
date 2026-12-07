@@ -17,7 +17,7 @@ class Colors:
 
 VALID_TYPES = [
     "open", "code", "run", "print", "git", "gdrive", "gist",
-    "init", "py", "edit", "file", "folder", "tunnel", "proxy", "mcp", "skill", "toast", "compress", "notify", "dev", "aroidkeep", "keep", "find", "paths", "path",
+    "py", "edit", "file", "folder", "tunnel", "proxy", "mcp", "skill", "toast", "compress", "notify", "dev", "aroidkeep", "keep", "lock-keyboard", "find", "paths", "path",
     "seek", "list", "ls", "doctor"
 ]
 

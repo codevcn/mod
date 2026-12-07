@@ -30,7 +30,6 @@ print             :to print something.
 git               :to run git command.
 gdrive            :to operate with Google Drive via rclone.
 gist              :to manage and audit GitHub Gists.
-init              :to run init.cmd script.
 keep              :keep Windows screen awake (alias of 'mod run keep-screen').
 find              :to find files or folders in project by name.
 
@@ -119,6 +118,11 @@ doctor            :to run environment, dependencies, .env, paths, and registry s
                   // Example: mod run keep-awake "http://example.com/keep-alive" -i 5m
    keep-screen    :keep Windows screen awake until 'q' or 'Ctrl+C' is pressed.
                   // Example: mod run keep-screen
+   lock-keyboard [lock|unlock|toggle|status|launchers] [--timeout 300]
+                  :temporarily lock keyboard via Win32 WH_KEYBOARD_LL while keeping mouse functional (defaults to 'lock' with 300s auto-unlock).
+                  // Example: mod run lock-keyboard
+                  // Example: mod run lock-keyboard --timeout 600
+                  // Example: mod run lock-keyboard unlock
    srt-count-line :count lines in an srt file.
                   // Example: mod run srt-count-line "path/to/file.srt"
 ## file:
@@ -220,14 +224,11 @@ doctor            :to run environment, dependencies, .env, paths, and registry s
                    // Example: mod gist rate
 
 
-## init:
-   (no action)     :run init.cmd script.
-
 ## py:
    env            :setup python venv in current project.
 
 ## tunnel:
-   [port]         :run quick cloudflare tunnel on specified port (default: 3000).
+   [port]         :run quick cloudflare tunnel on specified port (default: 3000); press 'q', 'Esc' or 'Ctrl+C' to close tunnel gracefully.
                   // Example: mod tunnel 8080
 
 ## proxy:
@@ -371,6 +372,14 @@ doctor            :to run environment, dependencies, .env, paths, and registry s
                   :shortcut alias of `mod dev aroid-keep` to keep Android screen awake while plugged in.
                   // Example: mod aroidkeep --connection usb
                   // Example: mod aroidkeep
+
+## lock-keyboard:
+   [lock|unlock|toggle|status|launchers] [--timeout <sec>] [--foreground]
+                  :shortcut alias of `mod run lock-keyboard` to temporarily lock keyboard (mouse stays active; use `.bat` launchers or `unlock` to unlock).
+                  // Example: mod lock-keyboard
+                  // Example: mod lock-keyboard --timeout 600
+                  // Example: mod lock-keyboard status
+                  // Example: mod lock-keyboard launchers
 
 ## paths:
    (no action)    :print all configured paths in paths.py (supports keyword filtering).

@@ -47,7 +47,6 @@ MOD_TYPE_RUN = "run"
 MOD_TYPE_PRINT = "print"
 MOD_TYPE_GIT = "git"
 MOD_TYPE_GDRIVE = "gdrive"
-MOD_TYPE_INIT = "init"
 MOD_TYPE_PY = "py"
 MOD_TYPE_EDIT = "edit"
 MOD_TYPE_FILE = "file"
@@ -64,6 +63,7 @@ MOD_TYPE_DEV = "dev"
 MOD_TYPE_AROIDKEEP = "aroidkeep"
 MOD_TYPE_PATHS = "paths"
 MOD_TYPE_KEEP = "keep"
+MOD_TYPE_LOCK_KEYBOARD = "lock-keyboard"
 MOD_TYPE_FIND = "find"
 MOD_TYPE_DOCTOR = "doctor"
 MOD_TYPE_SEEK = "seek"
@@ -130,6 +130,7 @@ MOD_RUN_UNIKEY_APP = "unikey"
 MOD_GEN_QR_IMAGE = "gen-qr"
 MOD_KEEP_AWAKE = "keep-awake"
 MOD_RUN_KEEP_SCREEN = "keep-screen"
+MOD_RUN_LOCK_KEYBOARD = "lock-keyboard"
 MOD_SRT_COUNT_LINE = "srt-count-line"
 # file
 MOD_FILE_CREATE = "create"
@@ -677,11 +678,15 @@ def cmd_tunnel(action, remaining_args):
         cmd_args.append(action)
     cmd_args.extend(remaining_args)
 
-    result = subprocess.run(
-        cmd_args,
-        check=False,
-    )
-    sys.exit(result.returncode)
+    proc = subprocess.Popen(cmd_args)
+    while True:
+        try:
+            return_code = proc.wait()
+            break
+        except KeyboardInterrupt:
+            # Chờ wrapper xử lý graceful shutdown thay vì ném KeyboardInterrupt làm main.py in trùng log
+            continue
+    sys.exit(return_code)
 
 
 def cmd_proxy(action, remaining_args):
@@ -699,14 +704,6 @@ def cmd_proxy(action, remaining_args):
         check=False,
     )
     sys.exit(result.returncode)
-
-
-def cmd_init():
-    subprocess.run(
-        [f"{MOD_ROOT_FOLDER}/src/cmd/init.cmd"],
-        shell=True,
-    )
-    sys.exit(0)
 
 
 def py_setup_venv():
@@ -762,6 +759,16 @@ def keep_screen():
         get_feature_path("keep_screen.py"),
     ]
     result = subprocess.run(cmd_args)
+    sys.exit(result.returncode)
+
+
+def lock_keyboard(remaining_args: list[str]):
+    cmd_args = [
+        "python",
+        get_feature_path("lock_keyboard", "lock_keyboard.py"),
+    ]
+    cmd_args.extend(remaining_args)
+    result = subprocess.run(cmd_args, check=False)
     sys.exit(result.returncode)
 
 
@@ -1075,8 +1082,6 @@ def dispatch_command(
             raise MissingActionError(type_included, valid_actions)
         else:
             raise InvalidActionError(type_included, action_included, valid_actions)
-    elif type_included == MOD_TYPE_INIT:
-        cmd_init()
     elif type_included == MOD_TYPE_GDRIVE:
         gdrive_execute(action_included, remaining_args)
     elif type_included == MOD_TYPE_TUNNEL:
@@ -1135,6 +1140,8 @@ def dispatch_command(
         cmd_paths(feature_args[1:])
     elif type_included == MOD_TYPE_KEEP:
         keep_screen()
+    elif type_included == MOD_TYPE_LOCK_KEYBOARD:
+        lock_keyboard(feature_args[1:])
     elif type_included == MOD_TYPE_SEEK:
         cmd_seek(feature_args[1:])
     elif type_included in (MOD_TYPE_LIST, MOD_TYPE_LS):
@@ -1232,7 +1239,7 @@ def dispatch_command(
     elif type_included == MOD_TYPE_RUN:
         valid_actions = [
             MOD_RUN_UNIKEY_APP, MOD_GEN_QR_IMAGE, MOD_KEEP_AWAKE,
-            MOD_RUN_KEEP_SCREEN, MOD_SRT_COUNT_LINE
+            MOD_RUN_KEEP_SCREEN, MOD_RUN_LOCK_KEYBOARD, MOD_SRT_COUNT_LINE
         ]
         if action_included == MOD_RUN_UNIKEY_APP:
             run_Unikey_app()
@@ -1242,6 +1249,8 @@ def dispatch_command(
             keep_server_awake(remaining_args)
         elif action_included == MOD_RUN_KEEP_SCREEN:
             keep_screen()
+        elif action_included == MOD_RUN_LOCK_KEYBOARD:
+            lock_keyboard(remaining_args)
         elif action_included == MOD_SRT_COUNT_LINE:
             srt_count_lines(remaining_args)
         elif action_included is None:

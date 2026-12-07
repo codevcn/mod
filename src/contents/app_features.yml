@@ -312,6 +312,12 @@ mod_tool:
           summary: "Đếm số dòng text thực tế trong file phụ đề SRT."
           details: "Chuyển tiếp cho `srt_count_line.py` để phân tích và đếm."
           conditions: "Cần truyền file path hợp lệ."
+        - id: "ACTION 73"
+          title: "Khóa Bàn Phím Tạm Thời (Windows 11)"
+          command: "mod run lock-keyboard [lock|unlock|toggle|status|launchers] [--timeout 300] [--foreground]"
+          summary: "Khóa tạm thời bàn phím (vẫn giữ nguyên chuột) bằng Win32 WH_KEYBOARD_LL để vệ sinh hoặc tránh bấm nhầm phím."
+          details: "Mặc định gọi không truyền tham số sẽ khóa bàn phím ngay và tự mở khóa sau 300 giây (hỗ trợ `--timeout <giây>`). Sử dụng tiến trình nền event-driven (`pythonw.exe` + `MsgWaitForMultipleObjectsEx`), đồng bộ bằng Named Mutex/Event trong namespace `Local\\`, không dùng `BlockInput()` hay third-party packages. Mở khóa bằng chuột qua 4 file `.bat` trong `src/features/lock_keyboard/launchers/` (`lock.bat`, `unlock.bat`, `toggle.bat`, `status.bat`) hoặc lệnh `mod lock-keyboard unlock`. Lưu ý: chỉ chặn input ở cấp phần mềm trong phạm vi hook (không chặn `Ctrl+Alt+Del` hay thay thế tắt nguồn khi sửa phần cứng)."
+          conditions: "Chỉ hoạt động trên Windows 10/11 (cài đặt mặc định với chuột/touchpad vẫn hoạt động)."
 
     - name: "file"
       description: "Thao tác với file"
@@ -497,16 +503,6 @@ mod_tool:
           details: "Sử dụng tính năng tải file của gdrive tool. Có thể truyền `--dest <path>` để chỉ định thư mục lưu hoặc `--folder <name>` để tạo/lưu vào thư mục con."
           conditions: "Cần URL hợp lệ."
 
-    - name: "init"
-      description: "Khởi tạo máy tính"
-      actions:
-        - id: "ACTION 37"
-          title: "Chạy init Script"
-          command: "mod init"
-          summary: "Thực thi script dọn dẹp hệ thống."
-          details: "Chạy file batch `init.cmd` trong `src/cmd`."
-          conditions: "File `init.cmd` phải tồn tại."
-
     - name: "keep"
       description: "Giữ màn hình Windows luôn sáng (alias mod run keep-screen)"
       actions:
@@ -533,8 +529,8 @@ mod_tool:
         - id: "ACTION 41"
           title: "Khởi tạo Cloudflare Tunnel"
           command: "mod tunnel [port]"
-          summary: "Chạy cloudflared tunnel trỏ tới localhost tại port được chỉ định."
-          details: "Mặc định sử dụng port 3000. Wrapper tự động kiểm tra xem cloudflared đã được cài đặt hay chưa. Cần có file binary cloudflared trong PATH."
+          summary: "Chạy cloudflared tunnel trỏ tới localhost tại port được chỉ định và hỗ trợ thoát an toàn."
+          details: "Mặc định sử dụng port 3000. Wrapper tự động kiểm tra `cloudflared` trong PATH, hiển thị URL công khai kèm mã QR, và hỗ trợ đóng tunnel an toàn (graceful shutdown) bằng phím 'q', 'Esc' (không hỏi Terminate batch job) hoặc tổ hợp 'Ctrl+C'."
           conditions: "File binary cloudflared phải nằm trong PATH hệ thống."
 
     - name: "proxy"
@@ -860,6 +856,16 @@ mod_tool:
           summary: "Chạy nhanh lệnh giữ sáng màn hình Android qua ADB (alias rút gọn của `mod dev aroid-keep`)."
           details: "Chuyển tiếp toàn bộ cờ (`--connection`, `-s/--serial`) sang `mod dev aroid-keep` để chạy `adb shell svc power stayon <type>` và kiểm tra lại `stay_on_while_plugged_in`. Nếu không truyền `--connection`, mở menu chọn tương tác theo số thứ tự."
           conditions: "Yêu cầu công cụ `adb` trong PATH và thiết bị Android đã bật USB Debugging."
+
+    - name: "lock-keyboard"
+      description: "Khóa/mở khóa bàn phím tạm thời trên Windows 11 (alias mod run lock-keyboard)"
+      actions:
+        - id: "ACTION 73b"
+          title: "Khóa Bàn Phím Tạm Thời (Alias)"
+          command: "mod lock-keyboard [lock|unlock|toggle|status|launchers] [--timeout 300] | mod run lock-keyboard [...]"
+          summary: "Khóa bàn phím tạm thời ngay lập tức không ảnh hưởng chuột (alias rút gọn của `mod run lock-keyboard`)."
+          details: "Chạy mặc định `lock` (tự động mở khóa sau 300 giây theo monotonic clock) bằng Win32 Low-Level Keyboard Hook (`WH_KEYBOARD_LL`) và đồng bộ tiến trình qua Named Mutex/Event. Hỗ trợ mở khóa bằng chuột qua bộ launcher `.bat` (`mod lock-keyboard launchers`) hoặc `mod lock-keyboard unlock`."
+          conditions: "Chỉ hoạt động trên Windows 10/11."
 
 config:
 

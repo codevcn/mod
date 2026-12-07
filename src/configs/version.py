@@ -2,7 +2,7 @@
 Standardized Version & Metadata Management for Mod CLI.
 """
 
-__version__ = "0.7.1"
+__version__ = "0.9.0"
 APP_NAME = "Mod CLI"
 APP_ALIAS = "mod"
 APP_DESCRIPTION = "A modular automation and developer productivity CLI tool."

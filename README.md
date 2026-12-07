@@ -304,9 +304,12 @@ mod edit proms                      # Mở thư mục prompts của Template Rep
 mod edit ssh                        # Mở file cấu hình SSH (~/.ssh/config) trong Notepad
 ```
 
-### 12. Nhóm Tiện Ích Khác (`run`, `print`, `tunnel`, `proxy`, `py`, `init`, `keep`)
+### 12. Nhóm Tiện Ích Khác (`run`, `print`, `tunnel`, `proxy`, `py`, `keep`, `lock-keyboard`)
 ```bash
 mod keep                            # Giữ màn hình Windows luôn sáng (bấm 'q' hoặc Ctrl+C để dừng)
+mod lock-keyboard [--timeout 300]   # Khóa tạm thời bàn phím Windows bằng Win32 WH_KEYBOARD_LL (chuột vẫn hoạt động; tự mở sau 300s)
+mod lock-keyboard unlock / status   # Mở khóa hoặc kiểm tra trạng thái LOCKED/UNLOCKED (mở thư mục launcher chuột với 'launchers')
+mod run lock-keyboard               # Tên lệnh đầy đủ trong nhóm 'run' (hỗ trợ unlock | toggle | status | launchers)
 mod run unikey                      # Khởi động bộ gõ tiếng Việt UniKey
 mod run gen-qr                      # Nhập văn bản tương tác và sinh file ảnh QR Code
 mod run keep-awake [url] -i 5m      # Gửi HTTP GET định kỳ giữ server không bị sleep (Render, Kaggle...)
@@ -315,10 +318,9 @@ mod print pc-power [-n]             # In chi tiết thông số phần cứng CP
 mod print os                        # In thông tin hệ điều hành, CPU, RAM, Network adapter
 mod print note [--find <text>] [-n] # In hoặc tìm kiếm các lệnh hữu ích trong note.txt kèm tô màu cú pháp
 mod print stts / ws / curl / dir    # In mã trạng thái, danh sách workspace, cURL CRUD snippet, source dir
-mod tunnel [port]                   # Mở Cloudflare Quick Tunnel trỏ tới localhost (mặc định port 3000) kèm mã QR
+mod tunnel [port]                   # Mở Cloudflare Quick Tunnel trỏ tới localhost (mặc định 3000) kèm QR, thoát an toàn bằng q/Esc/Ctrl+C
 mod proxy test <ip:port:user:pass>  # Kiểm tra kết nối proxy qua Python, cURL và lấy IP thật qua ipify
 mod py env                          # Thiết lập toàn diện venv Python, nâng cấp pip và tạo file kích hoạt nhanh
-mod init                            # Chạy batch script dọn dẹp task Windows ngầm và bật Unikey
 ```
 
 ### 13. Nhóm `dev` & `aroidkeep` - Công Cụ Dev & Điều Khiển Android (`adb`, `scrcpy`)
