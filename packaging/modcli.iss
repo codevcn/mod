@@ -32,6 +32,7 @@ RestartApplications=no
 OutputDir=..\dist\installer
 OutputBaseFilename=ModCLI-Setup-v{#MyAppVersion}
 SetupIconFile=assets\modcli.ico
+LicenseFile=..\LICENSE
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName}
 Compression=lzma2/max
@@ -51,6 +52,7 @@ Name: "unlockbatdesktop"; Description: "Create a Desktop shortcut to unlock keyb
 
 [Files]
 Source: "..\dist\ModCLI\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\Mod CLI"; Filename: "{app}\{#MyAppExeName}"

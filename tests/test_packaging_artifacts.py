@@ -55,6 +55,8 @@ class TestPackagingArtifacts(unittest.TestCase):
         assert m_ver
         self.assertEqual(m_ver.group(1), cfg_version.__version__)
 
+        self.assertTrue((REPO_ROOT / "LICENSE").is_file(), msg="Thiếu tệp LICENSE ở root repo")
+        self.assertIn("LicenseFile=..\\LICENSE", iss_text)
         self.assertIn("ChangesEnvironment=yes", iss_text)
         self.assertIn("PrivilegesRequired=lowest", iss_text)
         self.assertIn("PrivilegesRequiredOverridesAllowed=dialog", iss_text)

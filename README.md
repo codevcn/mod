@@ -13,6 +13,9 @@
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20(x64)-0078D6?style=flat-square&logo=windows" alt="Windows x64">
   <img src="https://img.shields.io/badge/python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12+">
   <img src="https://img.shields.io/badge/installer-PyInstaller%20%2B%20Inno%20Setup-34d399?style=flat-square" alt="PyInstaller + Inno Setup">
+  <a href="./LICENSE">
+    <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT License">
+  </a>
 </p>
 
 <h1 align="center">Mod CLI (<code>mod</code>)</h1>
@@ -318,6 +321,6 @@ $env:MOD_PACKAGED_MODE = "1"; python src/main.py doctor; Remove-Item Env:MOD_PAC
 
 ---
 
-## Tác Quyền & Ghi Chú
+## Giấy Phép & Tác Quyền (License)
 
-Phát triển bởi **codevcn** cho quy trình tự động hóa và tăng năng suất làm việc trên hệ điều hành Windows. Repository chưa đính kèm tệp `LICENSE` riêng; liên hệ tác giả qua [GitHub (`codevcn/mod`)](https://github.com/codevcn/mod) nếu cần trao đổi điều khoản sử dụng thương mại.
+Phát hành theo giấy phép **MIT License** — xem chi tiết toàn văn tại [`LICENSE`](./LICENSE). Copyright &copy; 2026 **codevcn**.

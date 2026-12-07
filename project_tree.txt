@@ -14,6 +14,7 @@ Tree view of: D:\D-Documents\TOOLs\mod
 ├── .env
 ├── .gitignore
 ├── ARCHITECTURE.md
+├── LICENSE
 ├── PROJECT_CONTEXT.md
 ├── README.md
 ├── compress.cmd
