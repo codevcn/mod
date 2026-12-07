@@ -90,8 +90,12 @@ def main():
             dest_folder_path = mcp_folder_name
             mcp_folder_name = None
 
-    if not os.path.exists(LOCAL_ABSOLUTE_FOLDER_PATH):
-        print(f"\033[91m❌ Lỗi: Thư mục gốc {LOCAL_ABSOLUTE_FOLDER_PATH} không tồn tại.\033[0m")
+    if not LOCAL_ABSOLUTE_FOLDER_PATH or not os.path.exists(LOCAL_ABSOLUTE_FOLDER_PATH):
+        if not LOCAL_ABSOLUTE_FOLDER_PATH:
+            print("\033[91m❌ Lỗi: Chưa cấu hình `mcp_dir` (`LOCAL_ABSOLUTE_FOLDER_PATH`) trong `setup-config.json`.\033[0m")
+            print("💡 Chạy: `mod setup-config set mcp_dir \"<duong_dan_kho_mcp>\"` hoặc `mod setup-config`.")
+        else:
+            print(f"\033[91m❌ Lỗi: Thư mục gốc {LOCAL_ABSOLUTE_FOLDER_PATH} không tồn tại.\033[0m")
         sys.exit(1)
 
     if not mcp_folder_name:

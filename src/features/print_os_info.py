@@ -32,7 +32,8 @@ def get_ipconfig_output():
         print(f"\033[91m❌ Lỗi khi chạy ipconfig:\033[0m {e}")
         return ""
 
-if __name__ == "__main__":
+def main(argv: list[str] | None = None) -> None:
+    _ = argv
     print(">>> Please wait... Gathering system information.")
     print("============================")
     print("  OPERATING SYSTEM")
@@ -62,4 +63,8 @@ if __name__ == "__main__":
     for line in ipconfig.splitlines():
         if "IPv4" in line or "IPv6" in line:
             print(line)
-    print("============================") 
+    print("============================")
+
+
+if __name__ == "__main__":
+    main() 

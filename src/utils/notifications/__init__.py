@@ -48,9 +48,8 @@ def get_channel_statuses() -> list[dict]:
     """
     Trả về thông tin chi tiết và trạng thái cấu hình của các kênh thông báo.
     """
-    from configs.paths import PROJECT_ROOT
-    from dotenv import load_dotenv
-    load_dotenv(os.path.join(PROJECT_ROOT, ".env"))
+    from configs.app_paths import load_mod_dotenv
+    load_mod_dotenv()
 
     tg_token = os.environ.get("TELEGRAM_BOT_TOKEN")
     tg_chat = os.environ.get("TELEGRAM_CHAT_ID")

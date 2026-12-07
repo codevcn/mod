@@ -14,7 +14,8 @@ from utils.errors import ModCLIError, handle_cli_error
 
 statuses_file = rf"{CONTENTS_FOLDER}/statuses.txt"
 
-if __name__ == "__main__":
+def main(argv: list[str] | None = None) -> None:
+    _ = argv
     try:
         with open(statuses_file, "r", encoding="utf-8") as f:
             print(f.read())
@@ -27,3 +28,7 @@ if __name__ == "__main__":
                 details=str(e),
             )
         )
+
+
+if __name__ == "__main__":
+    main()

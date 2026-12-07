@@ -58,6 +58,11 @@ def main():
         else:
             cli_tokens.append(arg)
 
+    if not SOURCE_FILES_FOLDER:
+        print(f"{Fore.RED}❌ Lỗi: Chưa cấu hình `source_files_dir` (`SOURCE_FILES_FOLDER`) trong `setup-config.json`.{Style.RESET_ALL}")
+        print('💡 Chạy: `mod setup-config set source_files_dir "<duong_dan_kho_template>"` hoặc `mod setup-config`.')
+        sys.exit(1)
+
     if not os.path.exists(SOURCE_FILES_FOLDER):
         print(f"{Fore.RED}❌ Lỗi: Thư mục kho template không tồn tại: {SOURCE_FILES_FOLDER}{Style.RESET_ALL}")
         sys.exit(1)

@@ -424,6 +424,11 @@ def main() -> None:
         print(f"{Fore.RED}❌ Lỗi: Action không hợp lệ cho skill_import.py.{Style.RESET_ALL}")
         sys.exit(1)
 
+    if not SKILLS_FOLDER_PATH:
+        print(f"{Fore.RED}❌ Lỗi: Chưa cấu hình `skills_dir` (`SKILLS_FOLDER_PATH`) trong `setup-config.json`.{Style.RESET_ALL}")
+        print('💡 Chạy: `mod setup-config set skills_dir "<duong_dan_kho_skills>"` hoặc `mod setup-config`.')
+        sys.exit(1)
+
     if not os.path.isdir(SKILLS_FOLDER_PATH):
         print(f"{Fore.RED}❌ Lỗi: Kho lưu trữ AI Skills không tồn tại: {SKILLS_FOLDER_PATH}{Style.RESET_ALL}")
         sys.exit(1)

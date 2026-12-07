@@ -2,9 +2,13 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from configs.app_paths import resolve_note_file_path
+from configs.build_profile import filter_actions_for_profile, is_packaged_mode
 from configs.paths import (
     PROJECT_ROOT,
+    SRC_FOLDER,
     FEATURES_FOLDER,
+    CONTENTS_FOLDER,
     TEMPLATE_REPLACER_FOLDER,
     VSCODE_WORKSPACES_FOLDER,
     APPDATA_FOLDER,
@@ -25,6 +29,7 @@ from configs.paths import (
     UNIKEY_PATH,
 )
 from configs.version import get_version_info
+from features.registry import run_feature
 from utils.errors import (
     handle_cli_error,
     InvalidTypeError,
@@ -62,6 +67,7 @@ MOD_TYPE_NOTIFY = "notify"
 MOD_TYPE_DEV = "dev"
 MOD_TYPE_AROIDKEEP = "aroidkeep"
 MOD_TYPE_PATHS = "paths"
+MOD_TYPE_SETUP_CONFIG = "setup-config"
 MOD_TYPE_KEEP = "keep"
 MOD_TYPE_LOCK_KEYBOARD = "lock-keyboard"
 MOD_TYPE_FIND = "find"
@@ -199,11 +205,11 @@ MOD_FIND_FOLDER = "folder"
 
 # --- Warnings (deprecated, replaced by utils.errors) ---
 
-MOD_SRC_FOLDER = Path(__file__).resolve().parent
+MOD_SRC_FOLDER = Path(SRC_FOLDER)
 MOD_ROOT_FOLDER = PROJECT_ROOT
 MOD_FEATURES_FOLDER_PATH = FEATURES_FOLDER
 MOD_SYSTEM_FEATURES_FOLDER_PATH = str(Path(MOD_FEATURES_FOLDER_PATH) / "system")
-MOD_CONTENT_FOLDER_PATH = str(Path(MOD_SRC_FOLDER) / "contents")
+MOD_CONTENT_FOLDER_PATH = CONTENTS_FOLDER
 
 TEMPLATE_REPLACER_FOLDER_PATH = TEMPLATE_REPLACER_FOLDER
 
@@ -223,42 +229,16 @@ def get_content_path(filename: str) -> str:
 
 
 def gdrive_execute(action, remaining_args):
-    cmd_args = [
-        "python",
-        get_feature_path("sync-to-gdrive", "sync_to_gdrive.py"),
-    ]
-    if action is not None:
-        cmd_args.append(action)
-    cmd_args.extend(remaining_args)
-
-    subprocess.run(
-        cmd_args,
-        check=True,
-        shell=True,
-    )
-    sys.exit(0)
+    args = [action, *remaining_args] if action is not None else list(remaining_args)
+    sys.exit(run_feature("sync_to_gdrive", args))
 
 
 def print_content(content_filename):
-    subprocess.run(
-        [
-            "python",
-            get_system_feature_path("_print_content.py"),
-            content_filename,
-        ],
-        check=True,
-        shell=True,
-    )
-    sys.exit(0)
+    sys.exit(run_feature("system_print_content", [content_filename]))
 
 
 def print_statuses_info():
-    subprocess.run(
-        ["python", get_system_feature_path("_statuses.py")],
-        check=True,
-        shell=True,
-    )
-    sys.exit(0)
+    sys.exit(run_feature("system_statuses"))
 
 
 def print_help():
@@ -271,23 +251,15 @@ def print_version():
 
 
 def print_cURL():
-    subprocess.run(
-        ["python", get_feature_path("print_cURL.py")],
-        check=True,
-        shell=True,
-    )
-    sys.exit(0)
-
+    sys.exit(run_feature("print_cURL"))
 
 
 def open_vscode_extensions_in_vscode(ide_prefix):
-    subprocess.run([ide_prefix, BROWSER_EXTENSIONS_FOLDER], shell=True)
-    sys.exit(0)
+    open_path_in_ide(BROWSER_EXTENSIONS_FOLDER, ide_prefix)
 
 
 def open_testing_folder_in_vscode(ide_prefix):
-    subprocess.run([ide_prefix, TESTING_FOLDER], shell=True)
-    sys.exit(0)
+    open_path_in_ide(TESTING_FOLDER, ide_prefix)
 
 
 def print_mod_files_root_dir():
@@ -296,59 +268,36 @@ def print_mod_files_root_dir():
 
 
 def print_useful_commands(remaining_args: list[str]):
-    cmd_args = [
-        "python",
-        get_feature_path("print_useful_commands.py"),
-    ]
-    cmd_args.extend(remaining_args)
-    result = subprocess.run(cmd_args, shell=True)
-    sys.exit(result.returncode)
+    sys.exit(run_feature("print_useful_commands", remaining_args))
 
 
 def cmd_git_download(action: str, remaining_args: list[str]):
-    cmd_args = [
-        "python",
-        get_feature_path("git_download.py"),
-        action,
-    ]
-    cmd_args.extend(remaining_args)
-    result = subprocess.run(cmd_args, check=False)
-    sys.exit(result.returncode)
+    sys.exit(run_feature("git_download", [action, *remaining_args]))
 
 
 def cmd_git_stash(action: str, remaining_args: list[str]):
-    cmd_args = [
-        "python",
-        get_feature_path("git_stash.py"),
-        action,
-    ]
-    cmd_args.extend(remaining_args)
-    result = subprocess.run(cmd_args, check=False)
-    sys.exit(result.returncode)
+    sys.exit(run_feature("git_stash", [action, *remaining_args]))
 
 
 def run_git_command(git_type, remaining_args):
-    cmd_args = [
-        "python",
-        get_system_feature_path("_git.py"),
-        git_type,
-    ]
-    cmd_args.extend(remaining_args)
-    result = subprocess.run(
-        cmd_args,
-        check=False,
-    )
-    sys.exit(result.returncode)
+    sys.exit(run_feature("system_git", [git_type, *remaining_args]))
 
 
 def open_in_file_explorer(target_path: str):
     """Mở an toàn thư mục hoặc tệp trong Windows File Explorer."""
+    if not target_path or not str(target_path).strip():
+        raise ModCLIError(
+            title="Đường dẫn chưa được cấu hình",
+            reason="Thư mục hoặc đường dẫn bạn yêu cầu mở hiện đang để trống trong `setup-config.json`.",
+            suggestion="Chạy `mod setup-config` (hoặc `mod setup-config show`) để thiết lập đường dẫn cần dùng.",
+        )
+
     resolved = Path(target_path).resolve()
     if not resolved.exists():
         raise ModCLIError(
             title="Không tìm thấy đường dẫn",
             reason=f"Đường dẫn `{target_path}` không tồn tại trên hệ thống.",
-            suggestion="Vui lòng kiểm tra lại đường dẫn hoặc cấu hình trong `src/configs/paths.py`.",
+            suggestion="Kiểm tra lại đường dẫn hoặc cập nhật bằng `mod setup-config`.",
         )
 
     folder_str = str(resolved)
@@ -415,13 +364,7 @@ def open_environment_variables_panel():
 
 
 def open_agent_mcp_config(agent_alias: str):
-    cmd_args = [
-        "python",
-        get_feature_path("mcp_open_config.py"),
-        agent_alias,
-    ]
-    result = subprocess.run(cmd_args)
-    sys.exit(result.returncode)
+    sys.exit(run_feature("mcp_open_config", [agent_alias]))
 
 
 def open_ssh_config():
@@ -448,45 +391,32 @@ def open_ssh_config():
 
 
 def open_target_file(remaining_args: list[str]):
-    cmd_args = [
-        "python",
-        get_feature_path("open_file.py"),
-    ]
-    cmd_args.extend(remaining_args)
-    result = subprocess.run(cmd_args, check=False)
-    sys.exit(result.returncode)
+    sys.exit(run_feature("open_file", remaining_args))
 
 
 def open_working_vscode(ide_prefix: str, remaining_args: list[str]):
     if not ide_prefix:
         raise Exception("IDE prefix is missing.")
-    cmd_args = [
-        "python",
-        get_feature_path("open_main_ws.py"),
-        ide_prefix,
-    ]
-    cmd_args.extend(remaining_args)
-    subprocess.run(
-        cmd_args,
-        check=True,
-        shell=True,
-    )
-    sys.exit(0)
+    sys.exit(run_feature("open_main_ws", [ide_prefix, *remaining_args]))
 
 
 def print_vscode_workspaces(workspace_path):
-    subprocess.run(
-        [
-            "python",
-            get_system_feature_path("_print_root_folder.py"),
-            workspace_path,
-        ],
-        check=True,
-    )
-    sys.exit(0)
+    if not workspace_path or not str(workspace_path).strip():
+        raise ModCLIError(
+            title="Chưa cấu hình đường dẫn VS Code Workspaces",
+            reason="Khóa `workspaces_dir` (`VSCODE_WORKSPACES_FOLDER`) hiện chưa được thiết lập.",
+            suggestion='Chạy `mod setup-config set workspaces_dir "<duong_dan_workspaces>"` hoặc `mod setup-config`.',
+        )
+    sys.exit(run_feature("system_print_root_folder", [workspace_path]))
 
 
 def open_path_in_ide(target_path: str, ide_prefix: str):
+    if not target_path or not str(target_path).strip():
+        raise ModCLIError(
+            title="Đường dẫn chưa được cấu hình",
+            reason="Thư mục mục tiêu mở trong IDE hiện đang trống trong `setup-config.json`.",
+            suggestion="Chạy `mod setup-config` để thiết lập đường dẫn cần dùng.",
+        )
     resolved = Path(target_path).resolve()
     print(f"\033[92m>>> Đang mở trong IDE ({ide_prefix}):\033[0m \033[96m{resolved}\033[0m")
     subprocess.run([ide_prefix, str(resolved)], shell=True)
@@ -494,14 +424,7 @@ def open_path_in_ide(target_path: str, ide_prefix: str):
 
 
 def manage_open_aliases(subaction: str, remaining_args: list[str]):
-    cmd_args = [
-        "python",
-        get_feature_path("manage_open_aliases.py"),
-        subaction,
-    ]
-    cmd_args.extend(remaining_args)
-    result = subprocess.run(cmd_args, shell=True)
-    sys.exit(result.returncode)
+    sys.exit(run_feature("manage_open_aliases", [subaction, *remaining_args]))
 
 
 def open_mod_files_in_vscode(ide_prefix):
@@ -511,113 +434,71 @@ def open_mod_files_in_vscode(ide_prefix):
 
 
 def open_template_nestjs_folder_in_vscode(ide_prefix):
-    subprocess.run([ide_prefix, NESTJS_TEMPLATE_FOLDER], shell=True)
-    sys.exit(0)
+    open_path_in_ide(NESTJS_TEMPLATE_FOLDER, ide_prefix)
 
 
 def print_os_info():
-    subprocess.run(
-        ["python", get_feature_path("print_os_info.py")],
-        check=True,
-        shell=True,
-    )
-    sys.exit(0)
+    sys.exit(run_feature("print_os_info"))
 
 
 def print_pc_power(remaining_args: list[str]):
-    cmd_args = [
-        "python",
-        get_feature_path("print_pc_power.py"),
-    ]
-    cmd_args.extend(remaining_args)
-    result = subprocess.run(cmd_args, shell=True)
-    sys.exit(result.returncode)
+    sys.exit(run_feature("print_pc_power", remaining_args))
 
 
 def run_Unikey_app():
+    if not UNIKEY_PATH or not str(UNIKEY_PATH).strip():
+        raise ModCLIError(
+            title="Chưa cấu hình đường dẫn UniKey",
+            reason="Khóa `unikey_path` (`UNIKEY_PATH`) chưa được thiết lập trong `setup-config.json`.",
+            suggestion='Chạy `mod setup-config set unikey_path "<duong_dan_UniKeyNT.exe>"` hoặc `mod setup-config`.',
+        )
     subprocess.run(["start", UNIKEY_PATH], shell=True)
     sys.exit(0)
 
 
 def open_typescript_template_in_cursor(ide_prefix):
-    subprocess.run([ide_prefix, EXPRESS_TS_TEMPLATE_FOLDER], shell=True)
-    sys.exit(0)
+    open_path_in_ide(EXPRESS_TS_TEMPLATE_FOLDER, ide_prefix)
 
 
 def open_testing_javascript_typescript_folder_in_vscode(ide_prefix):
-    subprocess.run([ide_prefix, TESTING_JS_TS_FOLDER], shell=True)
-    sys.exit(0)
+    open_path_in_ide(TESTING_JS_TS_FOLDER, ide_prefix)
 
 
 def open_testing_python_folder_in_vscode(ide_prefix):
-    subprocess.run([ide_prefix, TESTING_PY_FOLDER], shell=True)
-    sys.exit(0)
+    open_path_in_ide(TESTING_PY_FOLDER, ide_prefix)
 
 
 def create_files_in_folder(remaining_args: list[str]):
-    cmd_args = [
-        "py",
-        get_feature_path("create_files_in_folder.py"),
-    ]
-    cmd_args.extend(remaining_args)
-    subprocess.run(
-        cmd_args,
-        shell=True,
-    )
-    sys.exit(0)
+    sys.exit(run_feature("create_files_in_folder", remaining_args))
 
 
 def add_source_file(remaining_args: list[str]):
-    cmd_args = [
-        "py",
-        get_feature_path("add_source_file.py"),
-    ]
-    cmd_args.extend(remaining_args)
-    result = subprocess.run(cmd_args)
-    sys.exit(result.returncode)
+    sys.exit(run_feature("add_source_file", remaining_args))
 
 
 def set_download_path_in_chrome(remaining_args: list[str]):
-    cmd_args = [
-        "py",
-        get_feature_path("set_download_path_in_chrome.py"),
-    ]
-    cmd_args.extend(remaining_args)
-    result = subprocess.run(cmd_args)
-    sys.exit(result.returncode)
+    sys.exit(run_feature("set_download_path_in_chrome", remaining_args))
 
 
 def create_folders_in_path(remaining_args: list[str]):
-    cmd_args = [
-        "py",
-        get_feature_path("create_folders_in_path.py"),
-    ]
-    cmd_args.extend(remaining_args)
-    result = subprocess.run(cmd_args)
-    sys.exit(result.returncode)
+    sys.exit(run_feature("create_folders_in_path", remaining_args))
 
 
 def create_linear_path(remaining_args: list[str]):
-    cmd_args = [
-        "python",
-        get_feature_path("create_linear_path.py"),
-    ]
-    cmd_args.extend(remaining_args)
-    result = subprocess.run(cmd_args, shell=True)
-    sys.exit(result.returncode)
+    sys.exit(run_feature("create_linear_path", remaining_args))
 
 
 def merge_folders(remaining_args: list[str]):
-    cmd_args = [
-        "py",
-        get_feature_path("merge_folders.py"),
-    ]
-    cmd_args.extend(remaining_args)
-    result = subprocess.run(cmd_args, shell=True)
-    sys.exit(result.returncode)
+    sys.exit(run_feature("merge_folders", remaining_args))
 
 
 def edit_prompts():
+    if not TEMPLATE_REPLACER_FOLDER_PATH or not str(TEMPLATE_REPLACER_FOLDER_PATH).strip():
+        raise ModCLIError(
+            title="Chưa cấu hình Template Replacer",
+            reason="Khóa `template_replacer_dir` (`TEMPLATE_REPLACER_FOLDER`) chưa được thiết lập.",
+            suggestion="Chạy `mod setup-config` để thiết lập đường dẫn cần dùng.",
+        )
     subprocess.run(
         [f"{TEMPLATE_REPLACER_FOLDER_PATH}/edit-prompts.cmd"],
         shell=True,
@@ -626,193 +507,85 @@ def edit_prompts():
 
 
 def rename_files(remaining_args: list[str]):
-    cmd_args = [
-        "py",
-        get_feature_path("rename_files.py"),
-    ]
-    cmd_args.extend(remaining_args)
-    result = subprocess.run(cmd_args)
-    sys.exit(result.returncode)
+    sys.exit(run_feature("rename_files", remaining_args))
 
 
 def delete_files(remaining_args: list[str]):
-    cmd_args = [
-        "py",
-        get_feature_path("delete_files.py"),
-    ]
-    cmd_args.extend(remaining_args)
-    result = subprocess.run(cmd_args)
-    sys.exit(result.returncode)
+    sys.exit(run_feature("delete_files", remaining_args))
 
 
 def keep_files(remaining_args: list[str]):
-    cmd_args = [
-        "py",
-        get_feature_path("keep_files_with_ext.py"),
-    ]
-    cmd_args.extend(remaining_args)
-    result = subprocess.run(cmd_args)
-    sys.exit(result.returncode)
+    sys.exit(run_feature("keep_files_with_ext", remaining_args))
 
 
 def print_feature_description(cmd_type: str | None, action: str | None):
-    cmd_args = [
-        "python",
-        get_system_feature_path("_print_feature_description.py"),
-    ]
+    args = []
     if cmd_type:
-        cmd_args.extend(["--type", cmd_type])
+        args.extend(["--type", cmd_type])
     if action:
-        cmd_args.extend(["--action", action])
-
-    result = subprocess.run(cmd_args, check=False)
-    sys.exit(result.returncode)
+        args.extend(["--action", action])
+    sys.exit(run_feature("system_print_feature_description", args))
 
 
 def cmd_tunnel(action, remaining_args):
-    cmd_args = [
-        "python",
-        get_feature_path("cloudflare", "cloudflared_wrapper.py"),
-    ]
-    if action is not None:
-        cmd_args.append(action)
-    cmd_args.extend(remaining_args)
-
-    proc = subprocess.Popen(cmd_args)
-    while True:
-        try:
-            return_code = proc.wait()
-            break
-        except KeyboardInterrupt:
-            # Chờ wrapper xử lý graceful shutdown thay vì ném KeyboardInterrupt làm main.py in trùng log
-            continue
-    sys.exit(return_code)
+    args = [action, *remaining_args] if action is not None else list(remaining_args)
+    sys.exit(run_feature("cloudflared_wrapper", args))
 
 
 def cmd_proxy(action, remaining_args):
-    cmd_args = [
-        "python",
-        get_feature_path("test_proxy.py"),
-    ]
-    if action is not None:
-        if action != MOD_PROXY_TEST:
-            raise InvalidActionError(MOD_TYPE_PROXY, action, [MOD_PROXY_TEST])
-    cmd_args.extend(remaining_args)
-
-    result = subprocess.run(
-        cmd_args,
-        check=False,
-    )
-    sys.exit(result.returncode)
+    if action is not None and action != MOD_PROXY_TEST:
+        raise InvalidActionError(MOD_TYPE_PROXY, action, [MOD_PROXY_TEST])
+    args = [action, *remaining_args] if action is not None else list(remaining_args)
+    sys.exit(run_feature("test_proxy", args))
 
 
 def py_setup_venv():
-    cmd_args = [
-        "python",
-        get_feature_path("setup_venv_in_project.py"),
-    ]
-
-    result = subprocess.run(cmd_args)
-    sys.exit(result.returncode)
+    sys.exit(run_feature("setup_venv_in_project"))
 
 
 def edit_to_command():
-    cmd_args = [
-        "python",
-        get_feature_path("edit_to_command.py"),
-    ]
-    result = subprocess.run(cmd_args)
-    sys.exit(result.returncode)
+    sys.exit(run_feature("edit_to_command"))
 
 
 def edit_useful_commands():
+    note_path = resolve_note_file_path(Path(MOD_CONTENT_FOLDER_PATH), for_edit=True)
     cmd_args = [
         "notepad",
-        get_content_path("note.txt"),
+        str(note_path),
     ]
     result = subprocess.run(cmd_args)
     sys.exit(result.returncode)
 
 
 def gen_qr_image():
-    cmd_args = [
-        "python",
-        get_feature_path("gen_qr_image.py"),
-    ]
-    result = subprocess.run(cmd_args)
-    sys.exit(result.returncode)
+    sys.exit(run_feature("gen_qr_image"))
 
 
 def keep_server_awake(remaining_args):
-    cmd_args = [
-        "python",
-        get_feature_path("keep_server_awake.py"),
-    ]
-    cmd_args.extend(remaining_args)
-    result = subprocess.run(cmd_args)
-    sys.exit(result.returncode)
+    sys.exit(run_feature("keep_server_awake", remaining_args))
 
 
 def keep_screen():
-    cmd_args = [
-        "python",
-        get_feature_path("keep_screen.py"),
-    ]
-    result = subprocess.run(cmd_args)
-    sys.exit(result.returncode)
+    sys.exit(run_feature("keep_screen"))
 
 
 def lock_keyboard(remaining_args: list[str]):
-    cmd_args = [
-        "python",
-        get_feature_path("lock_keyboard", "lock_keyboard.py"),
-    ]
-    cmd_args.extend(remaining_args)
-    result = subprocess.run(cmd_args, check=False)
-    sys.exit(result.returncode)
+    sys.exit(run_feature("lock_keyboard", remaining_args))
 
 
 def srt_count_lines(remaining_args):
-    cmd_args = [
-        "python",
-        get_feature_path("srt_count_line.py"),
-    ]
-    cmd_args.extend(remaining_args)
-    result = subprocess.run(cmd_args)
-    sys.exit(result.returncode)
+    sys.exit(run_feature("srt_count_line", remaining_args))
 
 
 def print_folder_tree(remaining_args):
-    cmd_args = [
-        "python",
-        get_feature_path("print_folder_tree.py"),
-    ]
-    cmd_args.extend(remaining_args)
-    result = subprocess.run(cmd_args, shell=True)
-    sys.exit(result.returncode)
+    sys.exit(run_feature("print_folder_tree", remaining_args))
 
 
 def cmd_mcp(action, remaining_args):
     if action == MOD_MCP_OPEN_CONFIG:
-        cmd_args = [
-            "python",
-            get_feature_path("mcp_open_config.py"),
-        ]
-        cmd_args.extend(remaining_args)
-    else:
-        cmd_args = [
-            "python",
-            get_feature_path("mcp_set.py"),
-        ]
-        if action is not None:
-            cmd_args.append(action)
-        cmd_args.extend(remaining_args)
-
-    result = subprocess.run(
-        cmd_args,
-        check=False,
-    )
-    sys.exit(result.returncode)
+        sys.exit(run_feature("mcp_open_config", remaining_args))
+    args = [action, *remaining_args] if action is not None else list(remaining_args)
+    sys.exit(run_feature("mcp_set", args))
 
 
 def cmd_skill(action, remaining_args, default_ide_prefix="code"):
@@ -825,180 +598,67 @@ def cmd_skill(action, remaining_args, default_ide_prefix="code"):
             open_skills_folder()
         sys.exit(0)
     elif act_lower in ("remove", "rm"):
-        feature_file = "skill_remove.py"
+        feature_key = "skill_remove"
     elif act_lower in ("off-invocation", "off-invo", "on-invocation", "on-invo"):
-        feature_file = "skill_invocation.py"
+        feature_key = "skill_invocation"
     elif act_lower in ("git-commit", "commit"):
-        feature_file = "skill_git_commit.py"
+        feature_key = "skill_git_commit"
     elif act_lower == "import":
-        feature_file = "skill_import.py"
+        feature_key = "skill_import"
     elif act_lower in ("list", "ls", "list-project", "list-prj", "ls-prj", "ls-project", "find", "search"):
-        feature_file = "skill_list.py"
+        feature_key = "skill_list"
     else:
-        feature_file = "skill_set.py"
+        feature_key = "skill_set"
 
-    cmd_args = [
-        "python",
-        get_feature_path(feature_file),
-        action,
-    ]
-    cmd_args.extend(remaining_args)
-
-    result = subprocess.run(
-        cmd_args,
-        check=False,
-    )
-    sys.exit(result.returncode)
+    sys.exit(run_feature(feature_key, [action, *remaining_args]))
 
 
 def cmd_paths(args: list[str]):
-    cmd_args = [
-        "python",
-        get_feature_path("print_paths.py"),
-    ]
-    cmd_args.extend(args)
-    result = subprocess.run(
-        cmd_args,
-        check=False,
-    )
-    sys.exit(result.returncode)
+    sys.exit(run_feature("print_paths", args))
+
+
+def cmd_setup_config(args: list[str]):
+    sys.exit(run_feature("setup_config_cli", args, refresh_paths_after=True))
 
 
 def cmd_seek(args: list[str]):
-    cmd_args = [
-        "python",
-        get_feature_path("seek_features.py"),
-    ]
-    cmd_args.extend(args)
-    result = subprocess.run(
-        cmd_args,
-        check=False,
-    )
-    sys.exit(result.returncode)
+    sys.exit(run_feature("seek_features", args))
 
 
 def cmd_list(args: list[str]):
-    cmd_args = [
-        "python",
-        get_feature_path("list_features.py"),
-    ]
-    cmd_args.extend(args)
-    result = subprocess.run(
-        cmd_args,
-        check=False,
-    )
-    sys.exit(result.returncode)
+    sys.exit(run_feature("list_features", args))
 
 
 def cmd_find(action: str, remaining_args: list[str]):
-    cmd_args = [
-        "python",
-        get_feature_path("find_items.py"),
-        action,
-    ]
-    cmd_args.extend(remaining_args)
-    result = subprocess.run(
-        cmd_args,
-        check=False,
-    )
-    sys.exit(result.returncode)
+    sys.exit(run_feature("find_items", [action, *remaining_args]))
 
 
 def cmd_doctor(args: list[str]):
-    cmd_args = [
-        "python",
-        get_feature_path("doctor.py"),
-    ]
-    cmd_args.extend(args)
-    result = subprocess.run(
-        cmd_args,
-        check=False,
-    )
-    sys.exit(result.returncode)
+    sys.exit(run_feature("doctor", args))
 
 
 def cmd_toast(title, remaining_args):
-    cmd_args = [
-        "python",
-        get_feature_path("send_toast.py"),
-    ]
-    if title is not None:
-        cmd_args.append(title)
-    cmd_args.extend(remaining_args)
-
-    result = subprocess.run(
-        cmd_args,
-        check=False,
-    )
-    sys.exit(result.returncode)
+    args = [title, *remaining_args] if title is not None else list(remaining_args)
+    sys.exit(run_feature("send_toast", args))
 
 
 def cmd_compress(remaining_args):
-    cmd_args = [
-        "python",
-        get_feature_path("compress_project.py"),
-    ]
-    cmd_args.extend(remaining_args)
-
-    proc = subprocess.Popen(cmd_args)
-    try:
-        returncode = proc.wait()
-    except KeyboardInterrupt:
-        # Chờ tiến trình con kịp đóng file zip và dọn sạch file .tmp trước khi thoát
-        try:
-            returncode = proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            proc.terminate()
-            returncode = proc.wait()
-    sys.exit(returncode)
+    sys.exit(run_feature("compress_project", remaining_args))
 
 
 def cmd_gist(action, remaining_args):
-    cmd_args = [
-        "python",
-        get_feature_path("gist", "gist_cli.py"),
-    ]
-    if action is not None:
-        cmd_args.append(action)
-    cmd_args.extend(remaining_args)
-
-    result = subprocess.run(
-        cmd_args,
-        check=False,
-    )
-    sys.exit(result.returncode)
+    args = [action, *remaining_args] if action is not None else list(remaining_args)
+    sys.exit(run_feature("gist_cli", args))
 
 
 def cmd_notify(action, remaining_args):
-    cmd_args = [
-        "python",
-        get_feature_path("notify", "notify_cli.py"),
-    ]
-    if action is not None:
-        cmd_args.append(action)
-    cmd_args.extend(remaining_args)
-
-    result = subprocess.run(
-        cmd_args,
-        check=False,
-    )
-    sys.exit(result.returncode)
+    args = [action, *remaining_args] if action is not None else list(remaining_args)
+    sys.exit(run_feature("notify_cli", args))
 
 
 def cmd_dev(action, remaining_args):
-    cmd_args = [
-        "python",
-        get_feature_path("dev", "dev_cli.py"),
-    ]
-    if action is not None:
-        cmd_args.append(action)
-    cmd_args.extend(remaining_args)
-
-    result = subprocess.run(
-        cmd_args,
-        check=False,
-    )
-    sys.exit(result.returncode)
+    args = [action, *remaining_args] if action is not None else list(remaining_args)
+    sys.exit(run_feature("dev_cli", args))
 
 
 
@@ -1040,7 +700,12 @@ def dispatch_command(
         cmd_gist(action_included, remaining_args)
     elif type_included == MOD_TYPE_COMPRESS:
         valid_actions = [MOD_COMPRESS_FOLDER, MOD_COMPRESS_INIT_IGNORE]
-        if action_included is not None and action_included not in valid_actions:
+        if is_packaged_mode():
+            if action_included is None:
+                raise MissingActionError(type_included, valid_actions)
+            if action_included not in valid_actions:
+                raise InvalidActionError(type_included, action_included, valid_actions)
+        elif action_included is not None and action_included not in valid_actions:
             raise InvalidActionError(type_included, action_included, valid_actions)
         cmd_compress(feature_args[1:])
 
@@ -1138,6 +803,8 @@ def dispatch_command(
         cmd_skill(action_included, remaining_args, default_ide_prefix)
     elif type_included in (MOD_TYPE_PATHS, "path"):
         cmd_paths(feature_args[1:])
+    elif type_included == MOD_TYPE_SETUP_CONFIG:
+        cmd_setup_config(feature_args[1:])
     elif type_included == MOD_TYPE_KEEP:
         keep_screen()
     elif type_included == MOD_TYPE_LOCK_KEYBOARD:
@@ -1213,7 +880,7 @@ def dispatch_command(
         else:
             raise InvalidActionError(type_included, action_included, valid_actions)
     elif type_included == MOD_TYPE_GIT:
-        valid_actions = [
+        all_git_actions = [
             MOD_GIT_COMMIT_AND_PUSH,
             "remote",
             MOD_GIT_DL_FOLDER,
@@ -1221,6 +888,7 @@ def dispatch_command(
             MOD_GIT_STASH,
             MOD_GIT_DROP,
         ]
+        valid_actions = filter_actions_for_profile("git", all_git_actions)
         if not action_included:
             raise MissingActionError(type_included, valid_actions)
         clean_act = action_included.lower()
@@ -1228,11 +896,11 @@ def dispatch_command(
             cmd_git_download(action_included, remaining_args)
         elif clean_act in (MOD_GIT_DL_FILE, "dld-file", "download-file"):
             cmd_git_download(action_included, remaining_args)
-        elif clean_act in (MOD_GIT_STASH, "stashes"):
+        elif not is_packaged_mode() and clean_act in (MOD_GIT_STASH, "stashes"):
             cmd_git_stash(action_included, remaining_args)
-        elif clean_act in (MOD_GIT_DROP, "drop-stash"):
+        elif not is_packaged_mode() and clean_act in (MOD_GIT_DROP, "drop-stash"):
             cmd_git_stash(action_included, remaining_args)
-        elif clean_act in ("commit", "remote"):
+        elif not is_packaged_mode() and clean_act in ("commit", "remote"):
             run_git_command(action_included, remaining_args)
         else:
             raise InvalidActionError(type_included, action_included, valid_actions)
@@ -1466,6 +1134,10 @@ def dispatch_command(
 if __name__ == "__main__":
     try:
         raw_args = sys.argv[1:]
+
+        # --- Worker nội bộ chạy nền cho lock-keyboard (khi đóng gói PyInstaller --onedir) ---
+        if raw_args and raw_args[0] == "--internal-lock-worker":
+            sys.exit(run_feature("lock_keyboard", ["--worker", *raw_args[1:]]))
 
         # --- Help toàn cục khi đứng một mình: mod -h | mod --help ---
         if len(raw_args) == 1 and raw_args[0] in ("-h", "--help"):

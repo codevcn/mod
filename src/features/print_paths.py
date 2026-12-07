@@ -26,6 +26,8 @@ init(autoreset=True)
 # Thêm project root vào sys.path để import configs
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from configs import paths
+from configs.app_paths import get_setup_config_path
+from configs.setup_config import CONFIG_FIELDS, resolve_all_effective_paths
 
 
 def parse_arguments(args: list[str]) -> str | None:
@@ -108,15 +110,21 @@ def main():
     max_name_len = max(max_name_len, 25)
 
     for idx, (name, val) in enumerate(filtered_paths, 1):
-        # Kiểm tra đường dẫn có tồn tại thực tế trên máy hay không
-        exists = Path(val).exists()
-        status_tag = f"{Fore.GREEN}[TỒN TẠI]{Style.RESET_ALL}" if exists else f"{Fore.YELLOW}[CHƯA TẠO]{Style.RESET_ALL}"
+        # Lưu ý: KHÔNG dùng Path("").exists() vì trả về True (thư mục hiện tại)
+        if not val:
+            status_tag = f"{Fore.LIGHTBLACK_EX}[CHƯA CẤU HÌNH]{Style.RESET_ALL}"
+            display_val = "(chưa thiết lập — cấu hình bằng `mod setup-config`)"
+        else:
+            exists = Path(val).exists()
+            status_tag = f"{Fore.GREEN}[TỒN TẠI]{Style.RESET_ALL}" if exists else f"{Fore.YELLOW}[CHƯA TẠO]{Style.RESET_ALL}"
+            display_val = val
 
         print(f"  [{Fore.CYAN}{idx:2d}{Style.RESET_ALL}] {Fore.YELLOW}{Style.BRIGHT}{name:<{max_name_len}}{Style.RESET_ALL} {status_tag}")
-        print(f"       └─ {Fore.WHITE}{val}{Style.RESET_ALL}")
+        print(f"       └─ {Fore.WHITE}{display_val}{Style.RESET_ALL}")
 
     print("─" * 80)
-    print(f"💡 File cấu hình: {Fore.LIGHTBLUE_EX}src/configs/paths.py{Style.RESET_ALL}\n")
+    print(f"💡 File cấu hình người dùng: {Fore.LIGHTBLUE_EX}{get_setup_config_path()}{Style.RESET_ALL}")
+    print(f"💡 Cập nhật nhanh qua CLI:    {Fore.CYAN}mod setup-config{Style.RESET_ALL} hoặc {Fore.CYAN}mod setup-config show{Style.RESET_ALL}\n")
 
 
 if __name__ == "__main__":

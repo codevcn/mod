@@ -12,8 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from configs.paths import CONTENTS_FOLDER
 from utils.errors import ModCLIError, handle_cli_error
 
-if __name__ == "__main__":
-    if len(sys.argv) < 2 or not sys.argv[1].strip():
+def main(argv: list[str] | None = None) -> None:
+    args = sys.argv[1:] if argv is None else argv
+    if len(args) < 1 or not args[0].strip():
         handle_cli_error(
             ModCLIError(
                 title="Thiếu tên tệp nội dung",
@@ -22,7 +23,7 @@ if __name__ == "__main__":
             )
         )
 
-    content_filename = sys.argv[1].strip()
+    content_filename = args[0].strip()
     help_file = f"{CONTENTS_FOLDER}/{content_filename}"
 
     try:
@@ -37,3 +38,7 @@ if __name__ == "__main__":
                 details=str(e),
             )
         )
+
+
+if __name__ == "__main__":
+    main()

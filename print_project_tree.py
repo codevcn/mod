@@ -41,6 +41,8 @@ if __name__ == "__main__":
         ".git",
         ".husky",
         ".vscode",
+        ".venv-build",
+        "build",
         "dist",
         "migrations",
     ]  # Các thư mục cần loại trừ

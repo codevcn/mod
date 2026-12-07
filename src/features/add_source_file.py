@@ -75,7 +75,11 @@ def main():
         print("💡 Gợi ý: Lệnh 'mod file add-src' dùng để thêm tệp đơn lẻ vào kho template.")
         sys.exit(1)
 
-    # Đảm bảo kho template tồn tại
+    # Đảm bảo kho template đã cấu hình và tồn tại
+    if not SOURCE_FILES_FOLDER:
+        print(f"{Fore.RED}❌ Lỗi: Chưa cấu hình `source_files_dir` (`SOURCE_FILES_FOLDER`) trong `setup-config.json`.{Style.RESET_ALL}")
+        print('💡 Chạy: `mod setup-config set source_files_dir "<duong_dan_kho_template>"` hoặc `mod setup-config`.')
+        sys.exit(1)
     if not os.path.exists(SOURCE_FILES_FOLDER):
         try:
             os.makedirs(SOURCE_FILES_FOLDER, exist_ok=True)

@@ -59,6 +59,11 @@ def parse_commit_message(args: list[str]) -> str | None:
 
 
 def run_skill_git_commit(args: list[str]) -> None:
+    if not SKILLS_FOLDER_PATH:
+        print("\033[91m❌ Lỗi: Chưa cấu hình `skills_dir` (`SKILLS_FOLDER_PATH`) trong `setup-config.json`.\033[0m")
+        print('💡 Chạy: `mod setup-config set skills_dir "<duong_dan_kho_skills>"` hoặc `mod setup-config`.')
+        sys.exit(1)
+
     repo_dir = Path(SKILLS_FOLDER_PATH).resolve()
 
     if not repo_dir.is_dir():
@@ -146,5 +151,9 @@ def run_skill_git_commit(args: list[str]) -> None:
     sys.exit(0)
 
 
+def main(argv: list[str] | None = None) -> None:
+    run_skill_git_commit(sys.argv[1:] if argv is None else argv)
+
+
 if __name__ == "__main__":
-    run_skill_git_commit(sys.argv[1:])
+    main()

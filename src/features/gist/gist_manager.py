@@ -8,30 +8,29 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
 import requests
-from dotenv import load_dotenv
 
 # Đảm bảo đường dẫn gốc dự án được thêm vào sys.path
 SRC_DIR = Path(__file__).resolve().parents[2]
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from configs.paths import PROJECT_ROOT
+from configs.app_paths import get_active_env_path, get_user_env_path, load_mod_dotenv
 
 
 class GistManager:
     """Quản lý CRUD GitHub Gist sử dụng Personal Access Token."""
 
     def __init__(self, token: Optional[str] = None, timeout: Optional[int] = None):
-        # Nạp biến môi trường từ file .env tại thư mục gốc
-        env_path = Path(PROJECT_ROOT) / ".env"
-        if env_path.exists():
-            load_dotenv(dotenv_path=str(env_path))
+        # Nạp biến môi trường từ %APPDATA%\ModCLI\.env (hoặc .env ở root nếu dev)
+        load_mod_dotenv()
+        env_path = get_active_env_path() or get_user_env_path()
 
         self.token = token or os.getenv("GITHUB_GIST_TOKEN")
         if not self.token:
             raise ValueError(
                 "Thiếu GITHUB_GIST_TOKEN trong file .env hoặc biến môi trường.\n"
-                f"Vui lòng thêm GITHUB_GIST_TOKEN=github_pat_... vào file: {env_path}"
+                f"Vui lòng thêm GITHUB_GIST_TOKEN=github_pat_... vào file: {env_path} "
+                "(hoặc chạy `mod setup-config secrets`)."
             )
 
         env_timeout = os.getenv("GITHUB_REQUEST_TIMEOUT", "15")

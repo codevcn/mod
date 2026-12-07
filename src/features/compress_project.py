@@ -27,7 +27,9 @@ if hasattr(sys.stderr, "reconfigure"):
 
 # Add project root to sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from configs.build_profile import is_packaged_mode
 from configs.paths import PROJECT_ROOT
+from utils.errors import InvalidActionError, MissingActionError, handle_cli_error
 
 CHUNK_SIZE = 1024 * 1024  # 1 MB mỗi lần đọc/ghi để phản hồi hủy tức thì
 
@@ -778,6 +780,8 @@ def main():
     args = sys.argv[1:]
 
     if not args:
+        if is_packaged_mode():
+            handle_cli_error(MissingActionError("compress", ["folder", "init-ignore"]))
         compress_project(None)
         return
 
@@ -837,6 +841,8 @@ def main():
         custom_rules = ignore_args[1] if len(ignore_args) > 1 else None
         init_compressignore(target_path, custom_rules)
     else:
+        if is_packaged_mode():
+            handle_cli_error(InvalidActionError("compress", args[0], ["folder", "init-ignore"]))
         # Cú pháp: mod compress [output_path]
         compress_project(args[0])
 

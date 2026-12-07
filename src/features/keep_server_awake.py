@@ -140,7 +140,7 @@ def ping_server(healthcheck_url: str, request_index: int) -> bool:
         return False
 
 
-if __name__ == "__main__":
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Keep-alive tool cho remote server")
 
     parser.add_argument(
@@ -162,7 +162,7 @@ if __name__ == "__main__":
         ),
     )
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     HEALTHCHECK_URL = args.healthcheck_url
 
@@ -234,3 +234,7 @@ if __name__ == "__main__":
 
     except KeyboardInterrupt:
         print("\n[HỆ THỐNG] Đã nhận lệnh dừng từ người dùng. Đang tắt chương trình...")
+
+
+if __name__ == "__main__":
+    main()

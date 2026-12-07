@@ -117,8 +117,9 @@ def print_git_remote() -> int:
     return result.returncode
 
 
-if __name__ == "__main__":
-    if len(sys.argv) < 2:
+def main(argv: list[str] | None = None) -> None:
+    args = sys.argv[1:] if argv is None else argv
+    if len(args) < 1:
         handle_cli_error(
             ModCLIError(
                 title="Thiếu lệnh Git",
@@ -127,10 +128,10 @@ if __name__ == "__main__":
             )
         )
 
-    git_type = sys.argv[1]
+    git_type = args[0]
 
     if git_type == mod_GIT_TYPE:
-        remaining = sys.argv[2:]
+        remaining = args[1:]
         message = None
 
         # Parse -m / --message flag
@@ -159,3 +160,7 @@ if __name__ == "__main__":
                 suggestion="Các action hỗ trợ: `commit`, `remote`.",
             )
         )
+
+
+if __name__ == "__main__":
+    main()

@@ -32,6 +32,13 @@ if hasattr(sys.stderr, "reconfigure"):
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from configs import paths
+from configs.app_paths import (
+    get_active_env_path,
+    get_bundle_root,
+    get_setup_config_path,
+    get_user_data_dir,
+    is_frozen,
+)
 from configs.paths import CONTENTS_FOLDER, PROJECT_ROOT
 from configs.version import get_version_tag
 
@@ -127,6 +134,19 @@ def check_environment() -> list[tuple[str, str, str]]:
     else:
         results.append(("WARN", "Lệnh 'mod' trong PATH", "Chưa thấy trong PATH (thêm thư mục gốc vào PATH)"))
 
+    if is_frozen():
+        results.append(("OK", "Chế độ chạy", f"Packaged Executable ({get_app_root_display()})"))
+        bundle_core = [
+            Path(CONTENTS_FOLDER) / "help.txt",
+            Path(CONTENTS_FOLDER) / "app_features.yml",
+        ]
+        missing_bundle = [p.name for p in bundle_core if not p.is_file()]
+        if not missing_bundle:
+            results.append(("OK", "Tài nguyên nội bộ", f"{len(bundle_core)}/{len(bundle_core)} tệp hợp lệ"))
+        else:
+            results.append(("FAIL", "Tài nguyên nội bộ", f"Thiếu: {', '.join(missing_bundle)}"))
+        return results
+
     py_launcher = shutil.which("py")
     python_bin = shutil.which("python")
     if py_launcher and python_bin:
@@ -145,7 +165,8 @@ def check_environment() -> list[tuple[str, str, str]]:
         "src/contents/app_features.yml",
         "requirements.txt",
     ]
-    missing_core = [rel for rel in core_files if not (Path(PROJECT_ROOT) / rel).is_file()]
+    bundle_root = get_bundle_root()
+    missing_core = [rel for rel in core_files if not (bundle_root / rel).is_file()]
     if not missing_core:
         results.append(("OK", "Tệp cốt lõi hệ thống", f"{len(core_files)}/{len(core_files)} tệp hợp lệ"))
     else:
@@ -154,9 +175,15 @@ def check_environment() -> list[tuple[str, str, str]]:
     return results
 
 
+def get_app_root_display() -> str:
+    return str(get_bundle_root())
+
+
 def check_python_dependencies() -> list[tuple[str, str, str]]:
     """Kiểm tra toàn bộ dependencies được khai báo trong requirements.txt."""
-    req_path = Path(PROJECT_ROOT) / "requirements.txt"
+    if is_frozen():
+        return [("OK", "Runtime Dependencies", "Đã đóng gói sẵn trong bản cài đặt")]
+    req_path = get_bundle_root() / "requirements.txt"
     if not req_path.is_file():
         return [("FAIL", "requirements.txt", "Không tìm thấy file requirements.txt")]
 
@@ -205,13 +232,13 @@ def check_external_tools() -> list[tuple[str, str, str]]:
 def check_env_and_secrets() -> list[tuple[str, str, str]]:
     """Kiểm tra file .env và các khóa tích hợp (không hiển thị giá trị secret)."""
     results: list[tuple[str, str, str]] = []
-    env_path = Path(PROJECT_ROOT) / ".env"
-    file_env = parse_env_file(env_path)
+    env_path = get_active_env_path()
+    file_env = parse_env_file(env_path) if env_path else {}
 
-    if env_path.is_file():
+    if env_path and env_path.is_file():
         results.append(("OK", "File .env", str(env_path)))
     else:
-        results.append(("INFO", "File .env", "Chưa tạo (chỉ cần nếu dùng 'mod gist' hoặc Telegram)"))
+        results.append(("INFO", "File .env", "Chưa tạo (chạy 'mod setup-config secrets' nếu cần 'mod gist' hoặc Telegram)"))
 
     def has_key(name: str) -> bool:
         return bool(os.environ.get(name) or file_env.get(name))
@@ -235,27 +262,38 @@ def check_env_and_secrets() -> list[tuple[str, str, str]]:
 
 
 def check_paths_and_registry(verbose: bool = False) -> list[tuple[str, str, str]]:
-    """Kiểm tra đường dẫn trong paths.py và tính đồng bộ giữa các registry nội bộ."""
+    """Kiểm tra setup-config.json, đường dẫn cấu hình và tính đồng bộ giữa các registry nội bộ."""
     results: list[tuple[str, str, str]] = []
 
-    configured = [
+    cfg_path = get_setup_config_path()
+    if cfg_path.is_file():
+        results.append(("OK", "setup-config.json", str(cfg_path)))
+    else:
+        results.append(("INFO", "setup-config.json", f"Sẽ tự khởi tạo tại {cfg_path} (dùng 'mod setup-config')"))
+
+    all_vars = [
         (key, str(val))
         for key, val in paths.__dict__.items()
         if key.isupper() and isinstance(val, (str, Path))
     ]
+    configured = [(k, v) for k, v in all_vars if v.strip()]
+    unset_vars = [k for k, v in all_vars if not v.strip()]
     missing_paths = [(k, v) for k, v in configured if not os.path.exists(v)]
     ok_count = len(configured) - len(missing_paths)
 
     if not missing_paths:
-        results.append(("OK", "Đường dẫn paths.py", f"{ok_count}/{len(configured)} đường dẫn đều tồn tại"))
+        extra = f", {len(unset_vars)} tùy chọn chưa đặt" if unset_vars else ""
+        results.append(("OK", "Đường dẫn cấu hình", f"{ok_count}/{len(configured)} đường dẫn đã đặt đều tồn tại{extra}"))
     else:
         preview_names = ", ".join(k for k, _ in missing_paths[:4])
         suffix = f" (+{len(missing_paths) - 4} mục khác)" if len(missing_paths) > 4 else ""
-        msg = f"{ok_count}/{len(configured)} tồn tại, {len(missing_paths)} chưa tạo: {preview_names}{suffix} — chạy 'mod paths' để xem chi tiết"
-        results.append(("WARN", "Đường dẫn paths.py", msg))
+        msg = f"{ok_count}/{len(configured)} tồn tại, {len(missing_paths)} chưa tạo: {preview_names}{suffix} — chạy 'mod paths' hoặc 'mod setup-config'"
+        results.append(("WARN", "Đường dẫn cấu hình", msg))
         if verbose:
             for k, v in missing_paths:
                 results.append(("INFO", f"  └─ {k}", f"Chưa tồn tại: {v}"))
+    if verbose and unset_vars:
+        results.append(("INFO", "  └─ Tùy chọn chưa đặt", ", ".join(unset_vars)))
 
     try:
         from utils.errors import VALID_TYPES

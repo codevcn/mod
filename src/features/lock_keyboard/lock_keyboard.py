@@ -20,6 +20,12 @@ import sys
 import time
 from typing import Any
 
+_SRC_DIR = Path(__file__).resolve().parents[2]
+if str(_SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(_SRC_DIR))
+
+from configs.app_paths import get_app_root, is_frozen
+
 # Hỗ trợ chạy dưới pythonw.exe (khi stdout/stderr có thể là None)
 if sys.stdout is not None and hasattr(sys.stdout, "reconfigure"):
     try:
@@ -454,9 +460,15 @@ def _find_background_python_executable() -> str:
 
 def _spawn_detached_worker(timeout_seconds: int) -> subprocess.Popen:
     """Khởi chạy tiến trình worker nền ở chế độ detached không chiếm terminal."""
-    python_bin = _find_background_python_executable()
-    script_path = str(Path(__file__).resolve())
-    cmd = [python_bin, script_path, "--worker", "--timeout", str(timeout_seconds)]
+    if getattr(sys, "frozen", False):
+        exe_path = Path(sys.executable).resolve()
+        worker_exe = exe_path.with_name("modw.exe")
+        target_bin = str(worker_exe) if worker_exe.is_file() else str(exe_path)
+        cmd = [target_bin, "--internal-lock-worker", "--timeout", str(timeout_seconds)]
+    else:
+        python_bin = _find_background_python_executable()
+        script_path = str(Path(__file__).resolve())
+        cmd = [python_bin, script_path, "--worker", "--timeout", str(timeout_seconds)]
 
     creation_flags = (
         getattr(subprocess, "DETACHED_PROCESS", 0)
@@ -575,7 +587,11 @@ def handle_status(api: Win32API | None = None) -> int:
 
 def handle_open_launchers() -> int:
     """Mở thư mục chứa các file .bat launcher trong File Explorer để dùng chuột."""
-    launchers_dir = Path(__file__).resolve().parent / "launchers"
+    if is_frozen():
+        app_launchers = get_app_root() / "launchers"
+        launchers_dir = app_launchers if app_launchers.is_dir() else Path(__file__).resolve().parent / "launchers"
+    else:
+        launchers_dir = Path(__file__).resolve().parent / "launchers"
     if not launchers_dir.is_dir():
         raise KeyboardLockError(f"Không tìm thấy thư mục launchers: {launchers_dir}")
     if _is_windows():

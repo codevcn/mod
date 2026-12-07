@@ -14,6 +14,7 @@ if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from configs.build_profile import filter_actions_for_profile, is_action_allowed_in_profile, is_packaged_mode
 from configs.paths import CONTENTS_FOLDER, SRC_FOLDER, PROJECT_ROOT
 from utils.errors import (
     InvalidActionError,
@@ -286,19 +287,38 @@ def print_feature_description(cmd_type: str | None, action: str | None):
             )
 
         actions = target_type.get("actions", [])
+        if is_packaged_mode():
+            if cmd_type == "compress":
+                actions = [a for a in actions if a.get("command", "").strip() != "mod compress [output_path]"]
+            elif cmd_type == "git":
+                actions = [
+                    a
+                    for a in actions
+                    if any(
+                        is_command_match(a.get("command", ""), "git", kept)
+                        for kept in filter_actions_for_profile("git", TYPE_ACTION_MAP.get("git", []))
+                    )
+                ]
 
         # CẤP 2: Tra cứu cấp nhóm lệnh (mod <type> --info)
         if cmd_type and not action:
-            for a in actions:
-                if is_command_match(a.get("command", ""), cmd_type, None):
-                    if render_raw_if_any(a):
-                        sys.exit(0)
-                    if len(actions) == 1:
-                        render_action_block(a)
-                        sys.exit(0)
+            if not is_packaged_mode():
+                for a in actions:
+                    if is_command_match(a.get("command", ""), cmd_type, None):
+                        if render_raw_if_any(a):
+                            sys.exit(0)
+                        if len(actions) == 1:
+                            render_action_block(a)
+                            sys.exit(0)
 
-            render_type_overview(target_type)
+            filtered_type = dict(target_type)
+            filtered_type["actions"] = actions
+            render_type_overview(filtered_type)
             sys.exit(0)
+
+        if not is_action_allowed_in_profile(cmd_type, action):
+            valid_actions = filter_actions_for_profile(cmd_type, TYPE_ACTION_MAP.get(cmd_type, []))
+            handle_cli_error(InvalidActionError(cmd_type, action, valid_actions))
 
         # CẤP 3: Tra cứu cấp action cụ thể (mod <type> <action> --info)
         target_action = None
@@ -313,7 +333,7 @@ def print_feature_description(cmd_type: str | None, action: str | None):
             render_action_block(target_action)
             sys.exit(0)
 
-        valid_actions = TYPE_ACTION_MAP.get(cmd_type)
+        valid_actions = filter_actions_for_profile(cmd_type, TYPE_ACTION_MAP.get(cmd_type, []))
         handle_cli_error(InvalidActionError(cmd_type, action, valid_actions))
 
     except Exception as e:
@@ -327,10 +347,14 @@ def print_feature_description(cmd_type: str | None, action: str | None):
         )
 
 
-if __name__ == "__main__":
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Print feature description.")
     parser.add_argument("--type", type=str, default=None, help="Command type")
     parser.add_argument("--action", type=str, default=None, help="Command action")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     print_feature_description(args.type, args.action)
+
+
+if __name__ == "__main__":
+    main()

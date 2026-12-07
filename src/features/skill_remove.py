@@ -459,6 +459,11 @@ def load_central_repo_skills(
     keyword_choice: str | None = None,
 ) -> list[str]:
     """Lấy danh sách skill trong kho chung SKILLS_FOLDER_PATH đã áp dụng bộ lọc --key và --filter."""
+    if not SKILLS_FOLDER_PATH:
+        print(f"{Fore.RED}❌ Lỗi: Chưa cấu hình `skills_dir` (`SKILLS_FOLDER_PATH`) trong `setup-config.json`.{Style.RESET_ALL}")
+        print('💡 Chạy: `mod setup-config set skills_dir "<duong_dan_kho_skills>"` hoặc `mod setup-config`.')
+        sys.exit(1)
+
     if not os.path.exists(SKILLS_FOLDER_PATH):
         print(f"{Fore.RED}❌ Lỗi: Thư mục kho lưu trữ SKILLs không tồn tại: {SKILLS_FOLDER_PATH}{Style.RESET_ALL}")
         sys.exit(1)

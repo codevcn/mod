@@ -56,6 +56,7 @@ d:\D-Documents\TOOLs\mod\
 ├── mod.cmd                             # Wrapper Windows CLI (gọi Python vào src/main.py)
 ├── compress.cmd                        # Shortcut thực thi nhanh lệnh nén dự án
 ├── .compressignore                     # Cấu hình danh sách tệp/thư mục bỏ qua khi nén
+├── packaging/                          # Cấu hình đóng gói PyInstaller --onedir (.spec) & Inno Setup (.iss)
 ├── requirements.txt                    # Thư viện Python phụ thuộc (PyYAML, requests, python-dotenv, qrcode...)
 ├── ARCHITECTURE.md                     # Tài liệu thiết kế kiến trúc chuẩn
 ├── README.md                           # Hướng dẫn sử dụng tổng quan cho người dùng
@@ -86,7 +87,7 @@ d:\D-Documents\TOOLs\mod\
         ├── system/                     # Script nội bộ framework (_git.py, _statuses.py, _print_*.py)
         ├── notify/                     # Module CLI gửi thông báo đa kênh
         ├── gist/                       # Quản lý CRUD và kiểm toán dung lượng GitHub Gist
-        ├── sync-to-gdrive/             # Tương tác với Google Drive qua rclone & gdown
+        ├── sync_to_gdrive/             # Tương tác với Google Drive qua rclone & gdown
         ├── cloudflare/                 # Cloudflare quick tunnel wrapper
         └── <feature_scripts>.py        # Các script tính năng đơn lẻ (file, folder, git, mcp, skill, run...)
 ```

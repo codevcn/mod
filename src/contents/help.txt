@@ -42,6 +42,7 @@ toast             :to send Windows desktop toast notification.
 compress          :to compress project into a zip file.
 notify            :to send multi-channel notifications (ntfy, telegram, toast).
 paths             :to print all configured paths in paths.py (supports -k/--key/--keyword).
+setup-config      :interactive wizard & CLI manager for user paths (setup-config.json) and API secrets.
 seek              :to search types and actions by keyword with meanings.
 list, ls          :to list all available types and actions (names only, supports -k/--key).
 doctor            :to run environment, dependencies, .env, paths, and registry sync diagnostics.
@@ -387,6 +388,14 @@ doctor            :to run environment, dependencies, .env, paths, and registry s
                   // Example: mod paths -k skill
                   // Example: mod paths --key "Program Files"
                   // Example: mod paths --keyword "me-mod"
+
+## setup-config:
+   [show|set|unset|reset|edit|path|secrets|wizard]
+                  :manage user paths in `%APPDATA%\\ModCLI\\setup-config.json` and API tokens in `.env` (defaults to interactive wizard).
+                  // Example: mod setup-config
+                  // Example: mod setup-config show -k skill
+                  // Example: mod setup-config set skills_dir "D:/SKILLs"
+                  // Example: mod setup-config secrets
 
 ## seek:
    <keyword>      :search all types and actions containing keyword with descriptions.

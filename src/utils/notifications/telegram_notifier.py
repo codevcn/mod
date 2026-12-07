@@ -1,13 +1,11 @@
 import os
 import requests
-from dotenv import load_dotenv
 
-from configs.paths import PROJECT_ROOT
+from configs.app_paths import load_mod_dotenv
 from .base import BaseNotifier
 
-# Tải cấu hình từ .env ở thư mục gốc
-env_path = os.path.join(PROJECT_ROOT, ".env")
-load_dotenv(dotenv_path=env_path)
+# Tải cấu hình từ .env (%APPDATA%\ModCLI\.env hoặc root khi dev)
+load_mod_dotenv()
 
 class TelegramNotifier(BaseNotifier):
     def __init__(self):

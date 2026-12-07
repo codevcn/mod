@@ -1,11 +1,12 @@
 import os
 import sys
 
-if __name__ == "__main__":
-    if len(sys.argv) < 2:
+def main(argv: list[str] | None = None) -> None:
+    args = sys.argv[1:] if argv is None else argv
+    if len(args) < 1:
         print(">>> Missing folder path.")
         sys.exit(1)
-    folder_path = sys.argv[1]
+    folder_path = args[0]
     if folder_path.endswith("\\"):
         folder_path = folder_path[:-1]
     last_folder = os.path.basename(folder_path)
@@ -21,3 +22,7 @@ if __name__ == "__main__":
             if os.path.isfile(full_path):
                 print("    |---\\" + f)
     print("============================")
+
+
+if __name__ == "__main__":
+    main()

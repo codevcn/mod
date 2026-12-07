@@ -23,6 +23,7 @@ init(autoreset=True)
 
 # Thêm đường dẫn src vào sys.path để import configs/utils
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from configs.app_paths import resolve_note_file_path
 from configs.paths import CONTENTS_FOLDER, APPDATA_FOLDER
 
 
@@ -207,7 +208,7 @@ def print_useful_commands(args=None):
         print("\033[91m❌ Lỗi: Từ khóa tìm kiếm không được để trống.\033[0m")
         sys.exit(1)
 
-    content_file = Path(CONTENTS_FOLDER) / "note.txt"
+    content_file = resolve_note_file_path(Path(CONTENTS_FOLDER), for_edit=False)
     if not content_file.exists():
         print(f"\033[91m❌ Không tìm thấy file: {content_file}\033[0m")
         sys.exit(1)

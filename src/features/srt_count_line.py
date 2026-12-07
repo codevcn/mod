@@ -51,21 +51,17 @@ def sort_srt_blocks_by_line_count(file_path):
         print(f"Đã xảy ra một lỗi không xác định: {e}")
 
 
-if __name__ == "__main__":
-    # sys.argv là một danh sách chứa các tham số dòng lệnh được truyền vào chương trình.
-    # sys.argv[0] luôn luôn là tên của tệp mã nguồn đang chạy (ví dụ: main.py).
-    # sys.argv[1] sẽ là tham số tiếp theo, chính là đường dẫn tệp do người dùng nhập vào.
-
-    # Kiểm tra xem người dùng có truyền đủ tham số đường dẫn tệp hay không
-    if len(sys.argv) < 2:
+def main(argv: list[str] | None = None) -> None:
+    args = sys.argv[1:] if argv is None else argv
+    if len(args) < 1:
         print("Lỗi: Bạn chưa cung cấp đường dẫn tới tệp SRT.")
         print(
-            'Cú pháp chính xác để chạy chương trình: python main.py "đường_dẫn_tới_file.srt"'
+            'Cú pháp chính xác để chạy chương trình: mod run srt-count-line "đường_dẫn_tới_file.srt"'
         )
-        sys.exit(1)  # Thoát chương trình với mã lỗi 1
+        sys.exit(1)
 
-    # Lấy đường dẫn tệp từ tham số dòng lệnh đầu tiên
-    input_file_path = sys.argv[1]
+    sort_srt_blocks_by_line_count(args[0])
 
-    # Gọi hàm xử lý với đường dẫn tệp vừa nhận được
-    sort_srt_blocks_by_line_count(input_file_path)
+
+if __name__ == "__main__":
+    main()

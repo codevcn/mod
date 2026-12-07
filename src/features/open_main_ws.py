@@ -19,9 +19,19 @@ if sys.stderr and hasattr(sys.stderr, "reconfigure"):
 # Thêm project root vào sys.path để import configs
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from configs.paths import VSCODE_MAIN_WS_FOLDER
+from utils.errors import ModCLIError, handle_cli_error
 
 
 def open_main_workspace(ide_prefix: str = "code") -> None:
+    if not VSCODE_MAIN_WS_FOLDER:
+        handle_cli_error(
+            ModCLIError(
+                title="Chưa cấu hình đường dẫn workspace chính",
+                reason="Khóa `workspaces_dir` (`VSCODE_MAIN_WS_FOLDER`) chưa được thiết lập trong `setup-config.json`.",
+                suggestion='Chạy `mod setup-config set workspaces_dir "<duong_dan_workspaces>"` hoặc `mod setup-config`.',
+            )
+        )
+
     folder = Path(VSCODE_MAIN_WS_FOLDER)
     if not folder.exists():
         print(f"\033[91m❌ Lỗi: Thư mục không tồn tại: {folder}\033[0m")
@@ -43,10 +53,13 @@ def open_main_workspace(ide_prefix: str = "code") -> None:
     sys.exit(0)
 
 
-if __name__ == "__main__":
+def main(argv: list[str] | None = None) -> None:
+    args = sys.argv[1:] if argv is None else argv
     ide_prefix = "code"
-    # Lấy ide_prefix từ tham số đầu tiên nếu không bắt đầu bằng '-'
-    if len(sys.argv) > 1 and not sys.argv[1].startswith("-"):
-        ide_prefix = sys.argv[1]
-
+    if len(args) > 0 and not args[0].startswith("-"):
+        ide_prefix = args[0]
     open_main_workspace(ide_prefix)
+
+
+if __name__ == "__main__":
+    main()

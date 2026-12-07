@@ -94,30 +94,38 @@ pip install -r requirements.txt
    mod --version
    ```
 
+### Đóng Gói Bản Production & Bộ Cài Đặt Windows (PyInstaller + Inno Setup)
+Dự án hỗ trợ đóng gói độc lập (không cần cài Python trên máy người dùng cuối):
+- **Build bản `--onedir` (`dist\ModCLI\mod.exe` + `modw.exe`):**
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\packaging\build_onedir.ps1
+  ```
+- **Build bộ cài đặt Inno Setup (`dist\installer\ModCLI-Setup-v<version>.exe`):**
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\packaging\build_installer.ps1
+  ```
+  Bộ cài đặt hỗ trợ cài đặt theo quyền người dùng (`%LOCALAPPDATA%\Programs\ModCLI`) hoặc toàn hệ thống, tự động đăng ký `PATH`, tạo shortcut mở/mở khóa bàn phím và gỡ cài đặt sạch sẽ.
+
 ---
 
 ## Cấu Hình Biến Môi Trường & Đường Dẫn
 
 Toàn bộ hệ thống được thiết kế theo nguyên tắc **Zero Hardcoded Paths** với sự phân định rõ ràng giữa file cấu hình đường dẫn và file biến môi trường bảo mật:
 
-### 1. Quản lý đường dẫn tập trung ([`src/configs/paths.py`](file:///d:/D-Documents/TOOLs/mod/src/configs/paths.py))
-Khi chuyển máy tính hoặc đổi cấu trúc ổ đĩa, bạn **chỉ cần mở duy nhất file này** để điều chỉnh các thư mục ngoài máy:
-- `APPDATA_FOLDER`: Thư mục lưu dữ liệu app (QR code, open_aliases.json) - mặc định `D:/D-AppData/me-mod`.
-- `SKILLS_FOLDER_PATH`: Kho lưu trữ AI Skills tập trung - mặc định `D:/D-Documents/SKILLs`.
-- `LOCAL_ABSOLUTE_FOLDER_PATH`: Kho lưu trữ MCP Servers - mặc định `D:/D-Documents/MCP`.
-- `VSCODE_WORKSPACES_FOLDER`: Thư mục chứa các file workspace IDE.
-- `SOURCE_FILES_FOLDER`: Kho chứa mã nguồn template mẫu.
-- Các đường dẫn cấu hình AI Agent tự động suy ra theo `Path.home()` (`~/.gemini/config/skills`, `~/.codex/skills`, `~/.claude/skills`...).
+### 1. Quản lý đường dẫn tập trung ([`setup-config.json`](file:///d:/D-Documents/TOOLs/mod/src/configs/setup_config.py) & [`paths.py`](file:///d:/D-Documents/TOOLs/mod/src/configs/paths.py))
+Toàn bộ đường dẫn cá nhân và dữ liệu động của người dùng được lưu tập trung tại `%APPDATA%\ModCLI\setup-config.json` (tự khởi tạo khi chạy lần đầu, không phụ thuộc quyền ghi vào thư mục cài đặt). Quản lý nhanh bằng lệnh:
+```bash
+mod setup-config                  # Chạy Wizard cấu hình đường dẫn cơ bản, Developer/AI Agent và API Tokens (.env)
+mod setup-config show             # Xem danh sách đường dẫn và nguồn gốc ([USER] / [MẶC ĐỊNH] / [SUY DIỄN])
+mod setup-config set skills_dir "D:/D-Documents/SKILLs"
+mod paths                         # In bảng trạng thái tồn tại của tất cả biến đường dẫn
+```
+- `APPDATA_FOLDER` (`appdata_dir`): Mặc định `%APPDATA%\ModCLI` (lưu ảnh QR, output Notepad...).
+- `OPEN_ALIASES_FILE_PATH`, `.mod_history`, `gdrive_configs.json`, bản sửa `note.txt`: Đều tự động lưu tách biệt tại `%APPDATA%\ModCLI`.
+- Các đường dẫn Developer/AI Agent (`skills_dir`, `mcp_dir`, `workspaces_dir`, `source_files_dir`...) để trống mặc định ở người dùng mới và được thiết lập khi cần qua `mod setup-config`.
 
-> [!TIP]
-> Bạn có thể kiểm tra nhanh toàn bộ đường dẫn đang cấu hình bằng lệnh:
-> ```bash
-> mod paths
-> mod paths -k skill
-> ```
-
-### 2. File bảo mật runtime (`.env` tại thư mục gốc)
-Tạo file `.env` tại thư mục gốc nếu bạn sử dụng các tính năng thông báo Telegram hoặc GitHub Gist (file này được Git bỏ qua để bảo mật):
+### 2. File bảo mật runtime (`%APPDATA%\ModCLI\.env`)
+Bạn có thể chạy `mod setup-config secrets` hoặc tạo file `.env` tại `%APPDATA%\ModCLI\.env` (hoặc tại thư mục gốc dự án khi dev):
 ```env
 # Telegram Notification Bot (Tùy chọn)
 TELEGRAM_BOT_TOKEN=123456789:ABCdefGHIjklMNOpqrsTUVwxyz
@@ -178,11 +186,13 @@ mod <type> [action] [arguments...] [--info | --help]
 
 ## Bảng Tra Cứu Toàn Bộ Nhóm Lệnh (Command Reference)
 
-### 1. Nhóm `paths` - Quản Lý & Kiểm Tra Đường Dẫn Tập Trung
+### 1. Nhóm `paths` & `setup-config` - Cấu Hình & Kiểm Tra Đường Dẫn Tập Trung
 ```bash
-mod paths                      # In toàn bộ 35+ đường dẫn cấu hình và trạng thái tồn tại thực tế
+mod setup-config               # Wizard tương tác cấu hình setup-config.json và API secrets (.env)
+mod setup-config show -k skill # Xem đường dẫn cấu hình khớp từ khóa 'skill'
+mod setup-config set skills_dir "D:/D-Documents/SKILLs" # Gán nhanh khóa cấu hình
+mod paths                      # In toàn bộ đường dẫn cấu hình và trạng thái tồn tại thực tế
 mod paths -k skill             # Lọc các đường dẫn có chứa từ khóa 'skill'
-mod paths --key "Program Files" # Tìm kiếm đường dẫn có khoảng trắng (case-insensitive)
 mod path -k "me-mod"           # Hỗ trợ alias 'mod path'
 ```
 

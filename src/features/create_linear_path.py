@@ -207,5 +207,9 @@ def create_linear(args=None):
             sys.exit(1)
 
 
+def main(argv: list[str] | None = None) -> None:
+    create_linear(sys.argv[1:] if argv is None else argv)
+
+
 if __name__ == "__main__":
-    create_linear()
+    main()

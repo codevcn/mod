@@ -255,6 +255,11 @@ def handle_list_action(ai_choice: str | None, include_choice: str | None, keywor
         return
 
     # Case 2 & 3: Có duyệt qua kho trung tâm
+    if not SKILLS_FOLDER_PATH:
+        print(f"{Fore.RED}❌ Lỗi: Chưa cấu hình `skills_dir` (`SKILLS_FOLDER_PATH`) trong `setup-config.json`.{Style.RESET_ALL}")
+        print('💡 Chạy: `mod setup-config set skills_dir "<duong_dan_kho_skills>"` hoặc `mod setup-config`.')
+        sys.exit(1)
+
     if not os.path.exists(SKILLS_FOLDER_PATH):
         print(f"{Fore.RED}❌ Lỗi: Thư mục kho lưu trữ SKILLs không tồn tại: {SKILLS_FOLDER_PATH}{Style.RESET_ALL}")
         sys.exit(1)
@@ -290,6 +295,11 @@ def handle_find_action(keyword: str | None):
         print("Cú pháp: mod skill find <keyword>")
         print("Ví dụ  : mod skill find ssr")
         print("         mod skill find outside")
+        sys.exit(1)
+
+    if not SKILLS_FOLDER_PATH:
+        print(f"{Fore.RED}❌ Lỗi: Chưa cấu hình `skills_dir` (`SKILLS_FOLDER_PATH`) trong `setup-config.json`.{Style.RESET_ALL}")
+        print('💡 Chạy: `mod setup-config set skills_dir "<duong_dan_kho_skills>"` hoặc `mod setup-config`.')
         sys.exit(1)
 
     if not os.path.exists(SKILLS_FOLDER_PATH):

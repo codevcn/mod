@@ -7,8 +7,10 @@ __pycache__/
 venv/
 env/
 .venv/
+# Build & distribution outputs
 **/.venv-build/
 build/
+dist/
 
 node_modules/
 .env

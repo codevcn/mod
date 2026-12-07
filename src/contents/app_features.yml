@@ -476,7 +476,7 @@ mod_tool:
           title: "Mở hướng dẫn cấu hình GDrive"
           command: "mod gdrive guide"
           summary: "Mở file hướng dẫn về gdrive."
-          details: "Mở notepad cho `sync-to-gdrive/AUTH_GUIDE.txt`."
+          details: "Mở notepad cho `sync_to_gdrive/AUTH_GUIDE.txt`."
           conditions: "File cần tồn tại."
         - id: "ACTION 34"
           title: "Xóa folder trên GDrive"
@@ -866,6 +866,16 @@ mod_tool:
           summary: "Khóa bàn phím tạm thời ngay lập tức không ảnh hưởng chuột (alias rút gọn của `mod run lock-keyboard`)."
           details: "Chạy mặc định `lock` (tự động mở khóa sau 300 giây theo monotonic clock) bằng Win32 Low-Level Keyboard Hook (`WH_KEYBOARD_LL`) và đồng bộ tiến trình qua Named Mutex/Event. Hỗ trợ mở khóa bằng chuột qua bộ launcher `.bat` (`mod lock-keyboard launchers`) hoặc `mod lock-keyboard unlock`."
           conditions: "Chỉ hoạt động trên Windows 10/11."
+
+    - name: "setup-config"
+      description: "Thiết lập & quản lý cấu hình trong setup-config.json"
+      actions:
+        - id: "ACTION 74"
+          title: "Cấu Hình Đường Dẫn & Secrets (Setup Config)"
+          command: "mod setup-config [show|set|unset|reset|edit|path|secrets|wizard]"
+          summary: "Quản lý toàn bộ đường dẫn cá nhân và API secrets của Mod CLI trong `%APPDATA%\\ModCLI\\setup-config.json` và `.env`."
+          details: "Chạy không tham số sẽ mở trình wizard tương tác thiết lập từng nhóm (cơ bản cho end user, tùy chọn Developer/AI Agent và API tokens `.env`). Hỗ trợ subcommand `show [-k kw]` xem cấu hình hiện hành, `set <key> <value>` đặt nhanh 1 đường dẫn, `unset <key>` xóa tùy chỉnh, `reset [-y]` về mặc định sạch, `edit` mở JSON bằng Notepad, `path` xem vị trí tệp và `secrets` cấu hình token Gist/Telegram."
+          conditions: "Không có điều kiện đặc biệt."
 
 config:
 

@@ -27,7 +27,8 @@ if hasattr(sys.stderr, "reconfigure"):
 
 # Thêm project root vào sys.path để import configs và utils
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from utils.interactive_cli import TYPE_ACTION_MAP
+from configs.build_profile import filter_actions_for_profile
+from utils.interactive_cli import get_type_action_map
 
 # Mã màu ANSI
 CYAN_BOLD = "\033[96;1m"
@@ -69,7 +70,8 @@ def parse_arguments(args: list[str]) -> str | None:
 def list_features(args: list[str]) -> None:
     keyword = parse_arguments(args)
 
-    sorted_types = sorted(TYPE_ACTION_MAP.keys())
+    type_action_map = get_type_action_map()
+    sorted_types = sorted(type_action_map.keys())
 
     if keyword:
         kw_lower = keyword.lower()
@@ -77,7 +79,7 @@ def list_features(args: list[str]) -> None:
         total_actions_found = 0
 
         for t in sorted_types:
-            acts = sorted(TYPE_ACTION_MAP.get(t, []))
+            acts = sorted(filter_actions_for_profile(t, type_action_map.get(t, [])))
             type_matched = kw_lower in t.lower()
 
             if type_matched:
@@ -113,7 +115,7 @@ def list_features(args: list[str]) -> None:
     print(f"{GRAY}{'─' * 70}{RESET}")
     total_actions = 0
     for t in sorted_types:
-        acts = sorted(TYPE_ACTION_MAP.get(t, []))
+        acts = sorted(filter_actions_for_profile(t, type_action_map.get(t, [])))
         total_actions += len(acts)
         acts_str = f"{CYAN_BOLD}{', '.join(acts)}{RESET}" if acts else f"{DIM}(không có action){RESET}"
         print(f"  {GREEN_BOLD}• {t:<10}{RESET} {GRAY}│{RESET} {acts_str}")
@@ -124,5 +126,9 @@ def list_features(args: list[str]) -> None:
     sys.exit(0)
 
 
+def main(argv: list[str] | None = None) -> None:
+    list_features(sys.argv[1:] if argv is None else argv)
+
+
 if __name__ == "__main__":
-    list_features(sys.argv[1:])
+    main()

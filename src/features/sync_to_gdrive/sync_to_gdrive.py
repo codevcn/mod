@@ -8,6 +8,8 @@ SRC_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 if SRC_DIR not in sys.path:
     sys.path.append(SRC_DIR)
 
+from pathlib import Path
+from configs.app_paths import resolve_gdrive_config_path
 from utils.notifications import get_notifier
 
 GDRIVE_ACTION_SYNC = "sync"
@@ -20,17 +22,21 @@ GDRIVE_ACTION_URL = "url"
 GDRIVE_ACTION_LINK = "link"
 GDRIVE_ACTION_DL = "dl"
 
-# Tên tệp cấu hình JSON sẽ lưu trữ thông tin remote
+# Thư mục feature (chỉ đọc hướng dẫn AUTH_GUIDE.txt) và file cấu hình lưu tại USER_DATA_DIR
 FEATURE_DIR = os.path.dirname(os.path.abspath(__file__))
-CONFIG_FILE = os.path.join(FEATURE_DIR, "configs.json")
 AUTH_GUIDE_FILE = os.path.join(FEATURE_DIR, "AUTH_GUIDE.txt")
+
+
+def _get_config_file(for_write: bool = False) -> str:
+    return str(resolve_gdrive_config_path(Path(FEATURE_DIR), for_write=for_write))
 
 
 def load_remote_name():
     """Đọc tên remote từ tệp JSON. Trả về None nếu tệp không tồn tại."""
-    if os.path.exists(CONFIG_FILE):
+    cfg_file = _get_config_file(for_write=False)
+    if os.path.exists(cfg_file):
         try:
-            with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+            with open(cfg_file, "r", encoding="utf-8") as f:
                 data = json.load(f)
                 return data.get("remote_name")
         except (json.JSONDecodeError, KeyError):
@@ -44,10 +50,11 @@ def save_remote_name(remote_name):
     if not remote_name.endswith(":"):
         remote_name += ":"
 
+    cfg_file = _get_config_file(for_write=True)
     data = {"remote_name": remote_name}
-    with open(CONFIG_FILE, "w", encoding="utf-8") as f:
+    with open(cfg_file, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=4)
-    print(f"Đã lưu cấu hình remote '{remote_name}' vào tệp {CONFIG_FILE}.")
+    print(f"Đã lưu cấu hình remote '{remote_name}' vào tệp {cfg_file}.")
 
 
 def check_remote_exists(remote_name):
@@ -330,10 +337,11 @@ def reset_config():
 
             current_local = load_remote_name()
             if current_local and current_local.replace(":", "") == remote_to_delete:
-                if os.path.exists(CONFIG_FILE):
-                    os.remove(CONFIG_FILE)
+                cfg_file = _get_config_file(for_write=False)
+                if os.path.exists(cfg_file):
+                    os.remove(cfg_file)
                     print(
-                        f"Đã xóa kèm file configs.json nội bộ do trùng với remote vừa xóa."
+                        f"Đã xóa kèm file cấu hình nội bộ tại {cfg_file} do trùng với remote vừa xóa."
                     )
         except subprocess.CalledProcessError:
             print(
@@ -380,12 +388,13 @@ def reset_config():
             except Exception as e:
                 print(f"Lỗi khi xóa file cấu hình rclone: {e}")
 
-            if os.path.exists(CONFIG_FILE):
+            cfg_file = _get_config_file(for_write=False)
+            if os.path.exists(cfg_file):
                 try:
-                    os.remove(CONFIG_FILE)
-                    print(f"Đã xóa file cấu hình nội bộ tại: {CONFIG_FILE}")
+                    os.remove(cfg_file)
+                    print(f"Đã xóa file cấu hình nội bộ tại: {cfg_file}")
                 except Exception as e:
-                    print(f"Lỗi khi xóa {CONFIG_FILE}: {e}")
+                    print(f"Lỗi khi xóa {cfg_file}: {e}")
 
             print("Quá trình reset toàn bộ hoàn tất!")
         else:
@@ -669,10 +678,15 @@ def switch_actions():
 
         print(">> Chuyển sang sử dụng thư viện gdown (fallback)...")
 
+        from configs.app_paths import is_frozen
+
         # Fallback qua thư viện gdown
         try:
             import gdown
         except ImportError:
+            if is_frozen():
+                print("❌ Lỗi: Thiếu module `gdown` trong bản đóng gói.")
+                sys.exit(1)
             print(">> Thư viện gdown chưa được cài đặt. Đang tiến hành cài đặt gdown...")
             try:
                 subprocess.run([sys.executable, "-m", "pip", "install", "gdown"], check=True)
@@ -682,17 +696,18 @@ def switch_actions():
                 sys.exit(1)
 
         try:
-            # Thêm dấu gạch chéo vào cuối để gdown nhận diện đây là thư mục và tự lấy tên file
             output_dir = os.path.join(dest_path, "")
-            gdown_cmd = [sys.executable, "-m", "gdown", url, "-O", output_dir]
-            
-            # Gdown tự động nhận diện ID từ URL ở các phiên bản mới, không cần truyền flag fuzzy
-            
-            # Nếu URL là folder, cần thêm cờ --folder cho gdown
-            if "folders/" in url or "drive/folders" in url:
-                gdown_cmd.append("--folder")
-            
-            subprocess.run(gdown_cmd, check=True)
+            is_gdrive_folder = "folders/" in url or "drive/folders" in url
+            if is_frozen():
+                if is_gdrive_folder:
+                    gdown.download_folder(url=url, output=output_dir, quiet=False)
+                else:
+                    gdown.download(url=url, output=output_dir, quiet=False, fuzzy=True)
+            else:
+                gdown_cmd = [sys.executable, "-m", "gdown", url, "-O", output_dir]
+                if is_gdrive_folder:
+                    gdown_cmd.append("--folder")
+                subprocess.run(gdown_cmd, check=True)
             print(">> Tải xuống thành công bằng gdown.")
         except Exception as e:
             print(f">> Lỗi khi tải xuống bằng gdown: {e}")
@@ -702,11 +717,14 @@ def switch_actions():
         sys.exit(1)
 
 
-if __name__ == "__main__":
+def main(argv: list[str] | None = None) -> None:
+    if argv is not None:
+        sys.argv = ["sync_to_gdrive.py", *argv]
+
     print("Kiểm tra các tham số đầu vào...")
 
     if len(sys.argv) < 2:
-        print("Cú pháp: py sync_to_gdrive.py <action> ...")
+        print("Cú pháp: mod gdrive <action> ...")
         sys.exit(1)
 
     try:
@@ -714,3 +732,7 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         print("\n\nTiến trình đồng bộ Google Drive đã bị ngắt (KeyboardInterrupt).")
         sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()

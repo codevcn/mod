@@ -302,6 +302,11 @@ def main():
             i += 1
 
     # Kiểm tra kho SKILLS_FOLDER_PATH
+    if not SKILLS_FOLDER_PATH:
+        print(f"{Fore.RED}❌ Lỗi: Chưa cấu hình `skills_dir` (`SKILLS_FOLDER_PATH`) trong `setup-config.json`.{Style.RESET_ALL}")
+        print('💡 Chạy: `mod setup-config set skills_dir "<duong_dan_kho_skills>"` hoặc `mod setup-config`.')
+        sys.exit(1)
+
     if not os.path.exists(SKILLS_FOLDER_PATH):
         print(f"{Fore.YELLOW}>>> Cảnh báo: Thư mục kho lưu trữ SKILLs `{SKILLS_FOLDER_PATH}` chưa tồn tại.{Style.RESET_ALL}")
         ans = input("Bạn có muốn tạo thư mục này không? [y/n]: ").strip().lower()

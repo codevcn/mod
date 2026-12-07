@@ -1,0 +1,176 @@
+# -*- mode: python ; coding: utf-8 -*-
+"""PyInstaller --onedir spec cho Mod CLI (build song song mod.exe + modw.exe dung chung _internal)."""
+
+from pathlib import Path
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+
+REPO_ROOT = Path(SPECPATH).resolve().parent
+SRC_DIR = REPO_ROOT / "src"
+DATA_DIR = REPO_ROOT / "data"
+ICON_PATH = REPO_ROOT / "packaging" / "assets" / "modcli.ico"
+EXE_ICON = str(ICON_PATH) if ICON_PATH.is_file() else None
+
+datas = []
+
+# 1. Noi dung tinh va catalog lệnh (Read-Only -> _internal/src/contents)
+for item in sorted((SRC_DIR / "contents").iterdir()):
+    if item.is_file():
+        datas.append((str(item), "src/contents"))
+
+# 2. Tài liệu tham chiếu raw_file trong app_features.yml
+gist_readme = SRC_DIR / "features" / "gist" / "README.md"
+if gist_readme.is_file():
+    datas.append((str(gist_readme), "src/features/gist"))
+
+# 3. Tài liệu & launcher đi kèm feature cụ thể
+auth_guide = SRC_DIR / "features" / "sync_to_gdrive" / "AUTH_GUIDE.txt"
+if auth_guide.is_file():
+    datas.append((str(auth_guide), "features/sync_to_gdrive"))
+
+for bat_file in sorted((SRC_DIR / "features" / "lock_keyboard" / "launchers").glob("*.bat")):
+    datas.append((str(bat_file), "features/lock_keyboard/launchers"))
+
+# 4. Âm thanh Toast notification
+toast_mp3 = DATA_DIR / "media" / "audio" / "burnttoast-notification-sound.mp3"
+if toast_mp3.is_file():
+    datas.append((str(toast_mp3), "data/media/audio"))
+
+# 5. Chứng chỉ SSL cho requests/gdown
+datas += collect_data_files("certifi")
+
+hiddenimports = sorted(
+    set(
+        collect_submodules("configs")
+        + collect_submodules("utils")
+        + collect_submodules("features")
+        + collect_submodules("rich._unicode_data")
+        + [
+            "yaml",
+            "dotenv",
+            "colorama",
+            "requests",
+            "rich",
+            "qrcode",
+            "qrcode.image.pil",
+            "PIL",
+            "PIL.Image",
+            "PIL.ImageDraw",
+            "gdown",
+            "bs4",
+            "soupsieve",
+            "tqdm",
+            "filelock",
+            "msvcrt",
+            "ctypes.wintypes",
+        ]
+    )
+)
+
+a = Analysis(
+    [str(SRC_DIR / "main.py")],
+    pathex=[str(SRC_DIR)],
+    binaries=[],
+    datas=datas,
+    hiddenimports=hiddenimports,
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
+    excludes=[
+        "tkinter",
+        "_tkinter",
+        "numpy",
+        "scipy",
+        "pandas",
+        "matplotlib",
+        "PySide6",
+        "shiboken6",
+        "PyQt5",
+        "PyQt6",
+        "wx",
+        "gi",
+        "sqlalchemy",
+        "pytest",
+        "py",
+        "IPython",
+        "jupyter",
+        "notebook",
+        "ipywidgets",
+        "openpyxl",
+        "lxml",
+        "opentelemetry",
+        "anyio",
+        "setuptools",
+        "pkg_resources",
+        "distutils",
+        "win32com",
+        "pythoncom",
+        "pywintypes",
+        "psutil",
+        "bcrypt",
+        "cryptography",
+        "torch",
+        "cv2",
+        "tensorflow",
+        "playwright",
+        "selenium",
+        "pydantic",
+        "fastapi",
+        "starlette",
+        "uvicorn",
+        "jinja2",
+        "markdown",
+    ],
+    noarchive=False,
+    optimize=0,
+)
+
+pyz = PYZ(a.pure)
+
+exe_cli = EXE(
+    pyz,
+    a.scripts,
+    [],
+    exclude_binaries=True,
+    name="mod",
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=False,
+    console=True,
+    disable_windowed_traceback=False,
+    argv_emulation=False,
+    target_arch=None,
+    codesign_identity=None,
+    entitlements_file=None,
+    icon=EXE_ICON,
+)
+
+exe_worker = EXE(
+    pyz,
+    a.scripts,
+    [],
+    exclude_binaries=True,
+    name="modw",
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=False,
+    console=False,
+    disable_windowed_traceback=False,
+    argv_emulation=False,
+    target_arch=None,
+    codesign_identity=None,
+    entitlements_file=None,
+    icon=EXE_ICON,
+)
+
+coll = COLLECT(
+    exe_cli,
+    exe_worker,
+    a.binaries,
+    a.datas,
+    strip=False,
+    upx=False,
+    upx_exclude=[],
+    name="ModCLI",
+)

@@ -25,6 +25,7 @@ if hasattr(sys.stderr, "reconfigure"):
 
 # Thêm project root vào sys.path để import configs
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from configs.build_profile import PACKAGED_EXCLUDED_GIT_ACTIONS, is_packaged_mode
 from configs.paths import CONTENTS_FOLDER
 
 # Mã màu ANSI
@@ -64,6 +65,20 @@ def seek_features(keyword: str) -> None:
         t_name = t.get("name", "")
         t_desc = t.get("description", "")
         actions = t.get("actions", [])
+        if is_packaged_mode():
+            if t_name == "compress":
+                actions = [a for a in actions if a.get("command", "").strip() != "mod compress [output_path]"]
+            elif t_name == "git":
+                actions = [
+                    a
+                    for a in actions
+                    if not any(
+                        a.get("command", "").strip().startswith(f"mod git {ex}")
+                        for ex in PACKAGED_EXCLUDED_GIT_ACTIONS
+                    )
+                ]
+        if not actions:
+            continue
 
         # Kiểm tra xem Type có khớp từ khóa không
         type_matched = (kw_lower in t_name.lower()) or (kw_lower in t_desc.lower())
@@ -131,8 +146,11 @@ def seek_features(keyword: str) -> None:
     sys.exit(0)
 
 
-if __name__ == "__main__":
-    raw_args = sys.argv[1:]
-    # Nếu user gõ `mod seek` thì sys.argv[1:] có thể chứa keyword
+def main(argv: list[str] | None = None) -> None:
+    raw_args = sys.argv[1:] if argv is None else argv
     keyword_input = " ".join(raw_args)
     seek_features(keyword_input)
+
+
+if __name__ == "__main__":
+    main()

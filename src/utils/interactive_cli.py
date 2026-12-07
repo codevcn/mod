@@ -14,6 +14,7 @@ if hasattr(sys.stdout, "reconfigure"):
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
+from configs.build_profile import filter_actions_for_profile
 from configs.paths import MOD_HISTORY_FILE_PATH
 from configs.version import get_version_info
 
@@ -82,6 +83,7 @@ TYPE_ACTION_MAP = {
     "paths": [],
     "run": ["gen-qr", "keep-awake", "keep-screen", "lock-keyboard", "srt-count-line", "unikey"],
     "seek": [],
+    "setup-config": ["edit", "path", "reset", "secrets", "set", "show", "unset", "wizard"],
     "skill": ["commit", "find", "git-commit", "import", "list", "list-project", "list-prj", "ls", "ls-prj", "ls-project", "off-invo", "off-invocation", "on-invo", "on-invocation", "open", "p", "prj", "project", "remove", "rm", "search", "set"],
     "toast": ["--syntax"],
     "tunnel": [],
@@ -111,7 +113,8 @@ TYPE_DESCRIPTIONS = {
     "py": "Thiết lập môi trường ảo Python (venv) cho dự án",
     "keep": "Giữ màn hình Windows luôn sáng (alias rút gọn của 'run keep-screen')",
     "lock-keyboard": "Khóa/mở khóa bàn phím tạm thời trên Windows 11 (alias của 'run lock-keyboard')",
-    "paths": "In danh sách các đường dẫn cấu hình tập trung trong paths.py",
+    "paths": "In danh sách các đường dẫn cấu hình tập trung (đọc từ setup-config.json)",
+    "setup-config": "Thiết lập & quản lý cấu hình đường dẫn, API tokens lưu trong setup-config.json",
     "seek": "Tìm kiếm các nhóm lệnh (type) và hành động (action) kèm ý nghĩa theo từ khóa",
     "list": "Liệt kê danh sách tất cả các type và action hiện có (hỗ trợ cờ -k/--key)",
     "ls": "Liệt kê danh sách tất cả các type và action hiện có (alias của 'list')",
@@ -120,6 +123,14 @@ TYPE_DESCRIPTIONS = {
 
 SORTED_TYPES = sorted(TYPE_ACTION_MAP.keys())
 MAX_HISTORY_ITEMS = 200
+
+
+def get_type_action_map() -> dict[str, list[str]]:
+    """Trả về TYPE_ACTION_MAP đã lọc theo profile hiện hành (Dev vs Packaged)."""
+    return {
+        t: filter_actions_for_profile(t, acts)
+        for t, acts in TYPE_ACTION_MAP.items()
+    }
 
 def load_history() -> list[str]:
     """Nạp lịch sử lệnh từ file .mod_history."""
@@ -160,13 +171,14 @@ def append_history(history: list[str], line: str) -> None:
 
 def print_types_overview():
     """Hiển thị danh sách toàn bộ các type hiện có và dòng hướng dẫn ở cuối."""
+    type_action_map = get_type_action_map()
     print()
     print(f"{Colors.CYAN}{Colors.BOLD}=== DANH SÁCH CÁC NHÓM LỆNH (TYPES) HIỆN CÓ ==={Colors.RESET}")
     print(f"{Colors.GRAY}{'─' * 70}{Colors.RESET}")
 
-    for t in SORTED_TYPES:
+    for t in sorted(type_action_map.keys()):
         desc = TYPE_DESCRIPTIONS.get(t, "")
-        actions = TYPE_ACTION_MAP.get(t, [])
+        actions = type_action_map.get(t, [])
         print(f"  {Colors.GREEN}{Colors.BOLD}{t:<8}{Colors.RESET} {Colors.GRAY}│{Colors.RESET} {Colors.WHITE}{desc:<50}{Colors.RESET}")
         if actions:
             print(f"           {Colors.GRAY}└── actions: {Colors.CYAN}{', '.join(actions)}{Colors.RESET}")
@@ -188,21 +200,22 @@ def format_buffer_colored(buffer: str) -> str:
     if not buffer:
         return ""
 
+    type_action_map = get_type_action_map()
     parts = buffer.split(" ", 2)
     if len(parts) == 1:
         cmd_type = parts[0]
-        type_color = f"\033[92;1m{cmd_type}\033[0m" if cmd_type.lower() in TYPE_ACTION_MAP else f"\033[97m{cmd_type}\033[0m"
+        type_color = f"\033[92;1m{cmd_type}\033[0m" if cmd_type.lower() in type_action_map else f"\033[97m{cmd_type}\033[0m"
         return type_color
     elif len(parts) == 2:
         cmd_type, cmd_action = parts[0], parts[1]
-        type_color = f"\033[92;1m{cmd_type}\033[0m" if cmd_type.lower() in TYPE_ACTION_MAP else f"\033[97m{cmd_type}\033[0m"
-        valid_actions = TYPE_ACTION_MAP.get(cmd_type.lower(), [])
+        type_color = f"\033[92;1m{cmd_type}\033[0m" if cmd_type.lower() in type_action_map else f"\033[97m{cmd_type}\033[0m"
+        valid_actions = type_action_map.get(cmd_type.lower(), [])
         action_color = f"\033[96;1m{cmd_action}\033[0m" if cmd_action.lower() in valid_actions else f"\033[97m{cmd_action}\033[0m"
         return f"{type_color} {action_color}"
     else:
         cmd_type, cmd_action, rest = parts[0], parts[1], parts[2]
-        type_color = f"\033[92;1m{cmd_type}\033[0m" if cmd_type.lower() in TYPE_ACTION_MAP else f"\033[97m{cmd_type}\033[0m"
-        valid_actions = TYPE_ACTION_MAP.get(cmd_type.lower(), [])
+        type_color = f"\033[92;1m{cmd_type}\033[0m" if cmd_type.lower() in type_action_map else f"\033[97m{cmd_type}\033[0m"
+        valid_actions = type_action_map.get(cmd_type.lower(), [])
         action_color = f"\033[96;1m{cmd_action}\033[0m" if cmd_action.lower() in valid_actions else f"\033[97m{cmd_action}\033[0m"
         return f"{type_color} {action_color} \033[97m{rest}\033[0m"
 
@@ -233,7 +246,8 @@ def get_tab_completion(
     - NGỮ CẢNH 1: Đang ở Token 0 (Chưa có dấu cách -> Điền/Xoay vòng Type).
     - NGỮ CẢNH 2: Đã có Type -> Đang ở Token 1 (Điền/Xoay vòng Action).
     """
-    sorted_types = SORTED_TYPES
+    type_action_map = get_type_action_map()
+    sorted_types = sorted(type_action_map.keys())
 
     # NGỮ CẢNH 1: Đang ở Token 0 (Chưa có dấu cách -> Điền/Xoay vòng Type)
     if " " not in buffer:
@@ -261,7 +275,7 @@ def get_tab_completion(
     else:
         parts = buffer.split(" ")
         cmd_type = parts[0].strip().lower()
-        valid_actions = sorted(TYPE_ACTION_MAP.get(cmd_type, []))
+        valid_actions = sorted(type_action_map.get(cmd_type, []))
         if not valid_actions:
             return buffer, original_prefix, cycle_idx, False
 
