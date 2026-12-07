@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" role="img" aria-labelledby="mod02-title">
+  <title id="mod02-title">Mod CLI - Dispatcher Node Hub</title>
+  <g id="routing-spokes" stroke="currentColor" stroke-width="3.6" stroke-linecap="round">
+    <line x1="65" y1="50" x2="78" y2="50"/>
+    <line x1="57.5" y1="63" x2="64" y2="74.2"/>
+    <line x1="42.5" y1="63" x2="36" y2="74.2"/>
+    <line x1="35" y1="50" x2="22" y2="50"/>
+    <line x1="42.5" y1="37" x2="36" y2="25.8"/>
+    <line x1="57.5" y1="37" x2="64" y2="25.8"/>
+  </g>
+  <g id="central-dispatcher">
+    <path fill-rule="evenodd" fill="currentColor" d="M 50 32 L 65.59 41 L 65.59 59 L 50 68 L 34.41 59 L 34.41 41 Z M 44.5 42.5 L 57.5 50 L 44.5 57.5 L 44.5 53 L 50.5 50 L 44.5 47 Z"/>
+  </g>
+  <g id="feature-nodes">
+    <circle cx="84.5" cy="50" r="6" fill="currentColor"/>
+    <circle cx="67.25" cy="79.9" r="5.5" stroke="currentColor" stroke-width="3.2"/>
+    <circle cx="32.75" cy="79.9" r="6" fill="currentColor"/>
+    <circle cx="15.5" cy="50" r="5.5" stroke="currentColor" stroke-width="3.2"/>
+    <circle cx="32.75" cy="20.1" r="6" fill="currentColor"/>
+    <circle cx="67.25" cy="20.1" r="5.5" stroke="currentColor" stroke-width="3.2"/>
+  </g>
+</svg>

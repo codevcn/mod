@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" role="img" aria-labelledby="mod06-title">
+  <title id="mod06-title">Mod CLI - Terminal Signal Pulse</title>
+  <g id="terminal-frame">
+    <rect x="14" y="14" width="72" height="72" rx="18" stroke="currentColor" stroke-width="6"/>
+  </g>
+  <g id="signal-glyph" stroke="currentColor" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 26 39 L 37 50 L 26 61"/>
+    <path d="M 43 61 L 50 61 L 56 40 L 63 60 L 68 50 L 72 50"/>
+  </g>
+  <circle cx="73" cy="50" r="3.6" fill="currentColor"/>
+</svg>

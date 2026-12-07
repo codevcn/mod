@@ -1,393 +1,323 @@
-# Mod CLI - Bộ Công Cụ Dòng Lệnh Tự Động Hóa Đa Năng Cho Windows
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/branding/logos/mod-wordmark-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./docs/branding/logos/mod-wordmark-light.svg">
+    <img alt="Mod CLI — Modular Grid Prompt Logo" src="./docs/branding/logos/mod-wordmark-light.svg" width="420">
+  </picture>
+</p>
 
-[![Python Version](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6.svg)](https://microsoft.com/windows)
-[![Architecture](https://img.shields.io/badge/architecture-Dispatcher--Feature--Pattern-orange.svg)](#kiến-trúc-hệ-thống)
+<p align="center">
+  <a href="https://github.com/codevcn/mod/releases/latest">
+    <img src="https://img.shields.io/badge/release-v1.0.1-22d3ee?style=flat-square&logo=github" alt="Release v1.0.1">
+  </a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20(x64)-0078D6?style=flat-square&logo=windows" alt="Windows x64">
+  <img src="https://img.shields.io/badge/python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12+">
+  <img src="https://img.shields.io/badge/installer-PyInstaller%20%2B%20Inno%20Setup-34d399?style=flat-square" alt="PyInstaller + Inno Setup">
+</p>
 
-**Mod CLI (`mod`)** là công cụ dòng lệnh trung tâm (Unified Command-Line Toolkit) được xây dựng riêng cho môi trường **Windows** (PowerShell, Windows Terminal, CMD), giúp gom toàn bộ các tác vụ tự động hóa hàng ngày, quản lý dự án, cấu hình AI Agent, thao tác file, đồng bộ đám mây và tiện ích hệ điều hành vào một câu lệnh duy nhất: `mod <type> <action> [args...]`.
+<h1 align="center">Mod CLI (<code>mod</code>)</h1>
 
----
-
-## Mục Lục
-
-- [Tính Năng Nổi Bật](#tính-năng-nổi-bật)
-- [Công Nghệ Sử Dụng (Tech Stack)](#công-nghệ-sử-dụng-tech-stack)
-- [Yêu Cầu Hệ Thống (Prerequisites)](#yêu-cầu-hệ-thống-prerequisites)
-- [Cài Đặt & Thiết Lập (Getting Started)](#cài-đặt--thiết-lập-getting-started)
-- [Cấu Hình Biến Môi Trường & Đường Dẫn](#cấu-hình-biến-môi-trường--đường-dẫn)
-- [Kiến Trúc Hệ Thống (Architecture)](#kiến-trúc-hệ-thống-architecture)
-- [Cú Pháp & Quy Tắc Dòng Lệnh](#cú-pháp--quy-tắc-dòng-lệnh)
-- [Bảng Tra Cứu Toàn Bộ Nhóm Lệnh (Command Reference)](#bảng-tra-cứu-toàn-bộ-nhóm-lệnh-command-reference)
-- [Chế Độ Tương Tác REPL & Tab Autocomplete](#chế-độ-tương-tác-repl--tab-autocomplete)
-- [Bảo Trì & Mở Rộng Tính Năng](#bảo-trì--mở-rộng-tính-năng)
+<p align="center">
+  <strong>Bộ công cụ dòng lệnh hợp nhất &amp; Interactive REPL cho Windows</strong> — gom thao tác tệp/thư mục, AI Skills &amp; MCP, đồng bộ Google Drive, GitHub Gist, nén thư mục, thông báo đa kênh, điều khiển Android ADB/scrcpy và khóa bàn phím Win32 vào một lệnh duy nhất: <code>mod &lt;type&gt; &lt;action&gt; [args...]</code>.
+</p>
 
 ---
 
 ## Tính Năng Nổi Bật
 
-- 🚀 **Quản lý AI Skills & MCP Servers:** Quản lý kho AI Skills tập trung (`mod skill`), cài đặt trực tiếp vào project theo chuẩn Open Agent Skills (`.agents/skills`), cài đặt vào Global AI Agent (`Antigravity`, `OpenAI Codex`, `Claude Code`), tìm kiếm skill theo từ khóa (`mod skill find`), bật/tắt tự động gọi (`on-invo`/`off-invo`) và mở nhanh cấu hình MCP (`mod mcp open-config`).
-- 📂 **Kiểm Tra & Quản Lý Đường Dẫn Tập Trung:** Lệnh `mod paths` (alias `mod path`) in toàn bộ danh sách đường dẫn cấu hình trong `paths.py`, lọc nhanh theo từ khóa (`-k`, `--key`), kiểm tra trạng thái tồn tại trên máy (`[TỒN TẠI]` / `[CHƯA TẠO]`).
-- 📁 **Mở Tài Nguyên & Workspace Siêu Tốc:** Mở nhanh các workspace lập trình, thư mục dự án, biến môi trường Windows, kho template, hoặc tự đăng ký và quản lý alias đường dẫn cá nhân (`mod open add/list/rm/<alias>`) với hỗ trợ mở trực tiếp trong VSCode (`-c` / `--code`).
-- 🔄 **Tự Động Hóa Git Nâng Cao:** `mod git commit` (tự động add, commit và push), tải thư mục hoặc file đơn lẻ từ bất kỳ GitHub repo nào mà không cần clone cả repo (`mod git dl-folder`, `mod git dl-file`), và quản lý danh sách Git Stash kèm menu drop tương tác an toàn (`mod git stash list`, `mod git drop`).
-- ☁️ **Tích Hợp Google Drive & GitHub Gist:** Đồng bộ tự động và lấy link web chia sẻ qua rclone (`mod gdrive sync/list/dl`), quản lý toàn diện GitHub Gists cá nhân kèm tính năng kiểm toán dung lượng, cảnh báo file lớn và kiểm tra rate limit API (`mod gist`).
-- 🗜️ **Nén Mã Nguồn Dự Án Thông Minh:** Nén dự án theo timestamp (`mod compress`), nén thư mục bất kỳ hỗ trợ bộ lọc `.compressignore` hoặc cấu hình JSON (`include-items`, `exclude-items`).
-- 🔍 **Tìm Kiếm File & Folder DFS Tối Ưu:** Thuật toán DFS không đệ quy cắt tỉa thông minh hơn 15 loại thư mục rác (`node_modules`, `.git`, `.venv`...), hỗ trợ tìm kiếm substring hoặc wildcard (`mod find file/folder`).
-- 🔔 **Hệ Thống Thông Báo Đa Kênh:** Gửi thông báo tới app điện thoại Ntfy, Telegram Bot hoặc Windows Toast Notification kèm âm thanh cá nhân (`.mp3`/`.wav`) vượt qua sandbox UWP của Windows (`mod notify`, `mod toast`).
-- 📱 **Tiện Ích Dev & Android ADB / scrcpy:** Bật/tắt giữ sáng màn hình Android qua ADB kèm xác minh tự động (`mod dev aroid-keep`, `mod aroidkeep`, `mod dev aroid-shut`), mở điều khiển màn hình PC qua `scrcpy` (`mod dev aroid-control`), hỗ trợ chọn thiết bị theo STT khi cắm nhiều máy và dọn sạch tiến trình (`mod dev scrcpy-exit`).
-- 💻 **Chế Độ Tương Tác REPL:** Giao diện dòng lệnh thời gian thực (`mod`) thông báo trạng thái bắt đầu/thoát phiên, hỗ trợ Tab Autocomplete xoay vòng Type/Action và duyệt lịch sử lệnh bàn phím.
-- 🩺 **Chẩn Đoán & Tự Tài Liệu Hóa:** Kiểm tra toàn diện môi trường, dependencies, CLI ngoài và đồng bộ registry (`mod doctor`), tra cứu chi tiết từng lệnh với `--info` / `--help` hoặc tìm kiếm nhanh với `mod seek` / `mod ls`.
+- **Đóng gói độc lập cho người dùng cuối (Standalone Windows Installer):** Phát hành dưới dạng PyInstaller `--onedir` (`mod.exe` + worker nền `modw.exe`) kèm bộ cài Inno Setup (`ModCLI-Setup-v1.0.1.exe`) — chạy ngay không cần cài sẵn Python.
+- **Cô lập cấu hình 2 tầng (Zero Hardcoded Paths):** Toàn bộ tài nguyên chỉ đọc nằm trong gói cài đặt, còn cấu hình người dùng (`setup-config.json`, `.env`, `.mod_history`, alias, note) lưu tách biệt trong `%APPDATA%\ModCLI` và quản lý qua `mod setup-config`.
+- **Điều phối In-Process & REPL thông minh:** Hơn 50 entrypoint tính năng đăng ký tĩnh trong `features/registry.py`, chạy trực tiếp trong tiến trình với Tab Autocomplete đa tầng và lịch sử phím `↑`/`↓`.
+- **Quản lý AI Skills & MCP Servers:** Cài đặt và bật/tắt tự động gọi cho `.agents/skills` theo project hoặc Global AI Agent (`Antigravity`, `OpenAI Codex`, `Claude Code`), quản lý file cấu hình MCP.
+- **Tự động hóa Git, GitHub Gist & Google Drive:** Tải folder/file đơn lẻ từ GitHub không cần clone (`mod git dl-folder` / `dl-file`), quản lý & kiểm toán dung lượng GitHub Gist (`mod gist`), đồng bộ/chia sẻ link Google Drive (`mod gdrive`).
+- **Tiện ích Hệ điều hành & Developer:** Khóa bàn phím Win32 `WH_KEYBOARD_LL` kèm `.bat` launcher chạy độc lập (`mod lock-keyboard`), thông báo đa kênh `ntfy` / `Telegram` / `Windows Toast` có âm thanh, giữ sáng màn hình, tạo mã QR PNG, tìm kiếm DFS cắt tỉa thư mục rác, nén thư mục có tiến độ `%` / `ETA` và điều khiển Android (`adb`, `scrcpy`).
+- **Tự chẩn đoán & Tự tài liệu hóa:** Kiểm tra sức khỏe toàn diện qua `mod doctor`, tra cứu chi tiết cú pháp với `--info` / `--help` hoặc tìm kiếm nhanh với `mod ls` / `mod seek`.
 
 ---
 
-## Công Nghệ Sử Dụng (Tech Stack)
+## Mục Lục
 
-- **Ngôn ngữ cốt lõi:** Python 3.12+ (hỗ trợ Windows Console UTF-8 toàn diện).
-- **CLI Wrapper & Shell:** Batch Script (`mod.cmd`), Windows PowerShell, Windows Terminal (`wt.exe`).
-- **Thư viện Python:**
-  - `PyYAML`: Phân tích và quản lý catalog tài liệu tính năng chi tiết `app_features.yml`.
-  - `requests`: Tương tác REST API (GitHub Gist, Telegram Bot, Ntfy, proxy tester).
-  - `python-dotenv`: Quản lý biến môi trường bảo mật runtime.
-  - `qrcode`: Sinh mã QR Code ảnh từ terminal.
-  - `colorama` / `rich`: Xuất dữ liệu có màu ANSI và định dạng bảng trực quan.
-- **Tích Hợp Hệ Điều Hành & Win32 API:**
-  - `msvcrt`: Bắt phím thời gian thực cho REPL Tab Autocomplete.
-  - `ctypes` (`winmm.dll`, `kernel32.dll`): Phát âm thanh thông báo và giữ sáng màn hình Windows (`SetThreadExecutionState`).
-  - `BurntToast` PowerShell module: Gửi Windows Action Center Toast Notifications.
-  - `rclone`: Đồng bộ và quản lý file đám mây Google Drive.
+- [Tech Stack](#tech-stack)
+- [Yêu Cầu Hệ Thống (Prerequisites)](#yêu-cầu-hệ-thống-prerequisites)
+- [Cài Đặt & Bắt Đầu Nhanh (Getting Started)](#cài-đặt--bắt-đầu-nhanh-getting-started)
+- [Kiến Trúc Hệ Thống (Architecture)](#kiến-trúc-hệ-thống-architecture)
+- [Cấu Hình & Biến Môi Trường](#cấu-hình--biến-môi-trường)
+- [Bảng Tra Cứu Lệnh & Chế Độ REPL](#bảng-tra-cứu-lệnh--chế-độ-repl)
+- [Đóng Gói & Phát Hành Production](#đóng-gói--phát-hành-production)
+- [Kiểm Thử (Testing)](#kiểm-thử-testing)
+- [Xử Lý Sự Cố (Troubleshooting)](#xử-lý-sự-cố-troubleshooting)
+- [Bộ Nhận Diện Thương Hiệu & Tài Liệu Tham Khảo](#bộ-nhận-diện-thương-hiệu--tài-liệu-tham-khảo)
+
+---
+
+## Tech Stack
+
+| Thành phần | Công nghệ / Thư viện | Vai trò trong hệ thống |
+| :--- | :--- | :--- |
+| **Runtime & Ngôn ngữ** | Python 3.12+ (Windows UTF-8) | Nền tảng cốt lõi và thực thi script in-process |
+| **CLI & Giao diện Terminal** | Custom manual parser, `msvcrt`, `rich >= 13.0.0`, `colorama >= 0.4.6` | Giữ nguyên tham số forward, bảng Rich, tô màu ANSI & REPL Tab completion |
+| **Catalog & Cấu hình** | `PyYAML >= 6.0.1`, `python-dotenv >= 1.0.1` | Đọc catalog `app_features.yml` (`--info` / `seek`) và nạp bí mật `.env` |
+| **Mạng & Đám mây** | `requests >= 2.31.0`, `gdown >= 5.2.0` | API GitHub Gist, Telegram Bot, Ntfy, proxy check và tải Google Drive |
+| **Hình ảnh & Mã QR** | `qrcode >= 7.4.2`, `Pillow >= 10.0.0` | Tạo mã QR PNG và sinh bộ icon đa độ phân giải `modcli.ico` |
+| **Tích hợp Windows** | `ctypes` (`user32`, `kernel32`, `winmm`), `BurntToast` | Hook bàn phím `WH_KEYBOARD_LL`, `SetThreadExecutionState`, phát audio & Toast |
+| **Đóng gói & Cài đặt** | PyInstaller 6 (`--onedir`), Inno Setup 6 (`ISCC.exe`) | Tạo `mod.exe` / `modw.exe` và bộ cài đặt `ModCLI-Setup-v<version>.exe` |
 
 ---
 
 ## Yêu Cầu Hệ Thống (Prerequisites)
 
-- **Hệ điều hành:** Windows 10 hoặc Windows 11 (64-bit).
-- **Python:** Phiên bản 3.12 trở lên (đã tích hợp vào `PATH`).
-- **Git:** Đã cài đặt và có trong `PATH` (phục vụ nhóm lệnh `mod git`).
-- **VSCode:** Đã cấu hình lệnh CLI `code` trong `PATH`.
-- **rclone (Tùy chọn):** Cần thiết nếu sử dụng các tính năng Google Drive (`mod gdrive`).
-- **adb & scrcpy (Tùy chọn):** Cần thiết nếu sử dụng nhóm lệnh Android trong `mod dev` / `mod aroidkeep`.
-- **BurntToast (Tùy chọn):** Module PowerShell hỗ trợ Toast Notification (`Install-Module -Name BurntToast -Scope CurrentUser`).
+### Đối với Người dùng cuối (Bản cài đặt Windows / Portable)
+- **Hệ điều hành:** Windows 10 hoặc Windows 11 (64-bit). **Không cần cài Python.**
+- **Công cụ CLI ngoài (tùy chọn theo lệnh sử dụng):** `rclone` (`mod gdrive`), `cloudflared` (`mod tunnel`), `adb` & `scrcpy` (`mod dev` / `mod aroidkeep`), `code` (`mod code` / `-c`), PowerShell module `BurntToast` (`mod notify --channel toast`).
+
+### Đối với Lập trình viên (Dev Mode & Tự Build)
+- **Python:** >= 3.12 (kèm `py` launcher và `python` trong `PATH`).
+- **Git** (cần cho `mod git commit` / `stash` / `remote` ở Dev Mode).
+- **PyInstaller `>= 6.x`** và **Inno Setup 6** (chỉ cần khi chạy script đóng gói trong `packaging/`).
 
 ---
 
-## Cài Đặt & Thiết Lập (Getting Started)
+## Cài Đặt & Bắt Đầu Nhanh (Getting Started)
 
-### Bước 1: Tải hoặc Clone dự án về máy
-```powershell
-git clone https://github.com/codevcn/mod.git "D:/D-Documents/TOOLs/mod"
-cd "D:/D-Documents/TOOLs/mod"
-```
+### Cách 1: Cài đặt cho người dùng cuối (Khuyến nghị)
 
-### Bước 2: Cài đặt các thư viện Python
-```powershell
-pip install -r requirements.txt
-```
-
-### Bước 3: Đăng ký lệnh `mod` vào biến môi trường PATH
-Để có thể gõ `mod` từ bất kỳ thư mục hay cửa sổ terminal nào:
-1. Mở PowerShell với quyền Administrator (hoặc chỉnh sửa User Environment Variables).
-2. Thêm đường dẫn thư mục gốc dự án (ví dụ `D:\D-Documents\TOOLs\mod`) vào biến `PATH`:
-   ```powershell
-   [Environment]::SetEnvironmentVariable("Path", $env:Path + ";D:\D-Documents\TOOLs\mod", [EnvironmentVariableTarget]::User)
-   ```
-3. Khởi động lại Terminal. Kiểm tra cài đặt thành công:
+1. Tải về **`ModCLI-Setup-v1.0.1.exe`** (hoặc bản giải nén tay **`ModCLI-Portable-v1.0.1-win64.zip`**) từ [GitHub Releases](https://github.com/codevcn/mod/releases/latest).
+2. Chạy trình cài đặt:
+   - Mặc định cài cho người dùng hiện tại tại `%LOCALAPPDATA%\Programs\ModCLI` (không yêu cầu quyền Admin), hoặc chọn cài cho mọi người dùng nếu chạy với quyền nâng cao.
+   - Tích tùy chọn **Add Mod CLI install folder to PATH** (bật sẵn) để gọi lệnh `mod` ở mọi thư mục; tùy chọn thêm shortcut Desktop `unlock.bat` nếu dùng tính năng khóa bàn phím.
+3. Mở **Terminal / PowerShell mới** và kiểm tra:
    ```powershell
    mod --version
+   mod doctor
+   mod setup-config
+   ```
+   Ví dụ kết quả mong đợi khi chạy `mod --version`:
+   ```text
+   Mod CLI (mod) v1.0.1 - A modular automation and developer productivity CLI tool.
    ```
 
-### Đóng Gói Bản Production & Bộ Cài Đặt Windows (PyInstaller + Inno Setup)
-Dự án hỗ trợ đóng gói độc lập (không cần cài Python trên máy người dùng cuối):
-- **Build bản `--onedir` (`dist\ModCLI\mod.exe` + `modw.exe`):**
-  ```powershell
-  powershell -ExecutionPolicy Bypass -File .\packaging\build_onedir.ps1
-  ```
-- **Build bộ cài đặt Inno Setup (`dist\installer\ModCLI-Setup-v<version>.exe`):**
-  ```powershell
-  powershell -ExecutionPolicy Bypass -File .\packaging\build_installer.ps1
-  ```
-  Bộ cài đặt hỗ trợ cài đặt theo quyền người dùng (`%LOCALAPPDATA%\Programs\ModCLI`) hoặc toàn hệ thống, tự động đăng ký `PATH`, tạo shortcut mở/mở khóa bàn phím và gỡ cài đặt sạch sẽ.
+### Cách 2: Thiết lập phát triển từ mã nguồn (Dev Mode)
 
----
-
-## Cấu Hình Biến Môi Trường & Đường Dẫn
-
-Toàn bộ hệ thống được thiết kế theo nguyên tắc **Zero Hardcoded Paths** với sự phân định rõ ràng giữa file cấu hình đường dẫn và file biến môi trường bảo mật:
-
-### 1. Quản lý đường dẫn tập trung ([`setup-config.json`](file:///d:/D-Documents/TOOLs/mod/src/configs/setup_config.py) & [`paths.py`](file:///d:/D-Documents/TOOLs/mod/src/configs/paths.py))
-Toàn bộ đường dẫn cá nhân và dữ liệu động của người dùng được lưu tập trung tại `%APPDATA%\ModCLI\setup-config.json` (tự khởi tạo khi chạy lần đầu, không phụ thuộc quyền ghi vào thư mục cài đặt). Quản lý nhanh bằng lệnh:
-```bash
-mod setup-config                  # Chạy Wizard cấu hình đường dẫn cơ bản, Developer/AI Agent và API Tokens (.env)
-mod setup-config show             # Xem danh sách đường dẫn và nguồn gốc ([USER] / [MẶC ĐỊNH] / [SUY DIỄN])
-mod setup-config set skills_dir "D:/D-Documents/SKILLs"
-mod paths                         # In bảng trạng thái tồn tại của tất cả biến đường dẫn
-```
-- `APPDATA_FOLDER` (`appdata_dir`): Mặc định `%APPDATA%\ModCLI` (lưu ảnh QR, output Notepad...).
-- `OPEN_ALIASES_FILE_PATH`, `.mod_history`, `gdrive_configs.json`, bản sửa `note.txt`: Đều tự động lưu tách biệt tại `%APPDATA%\ModCLI`.
-- Các đường dẫn Developer/AI Agent (`skills_dir`, `mcp_dir`, `workspaces_dir`, `source_files_dir`...) để trống mặc định ở người dùng mới và được thiết lập khi cần qua `mod setup-config`.
-
-### 2. File bảo mật runtime (`%APPDATA%\ModCLI\.env`)
-Bạn có thể chạy `mod setup-config secrets` hoặc tạo file `.env` tại `%APPDATA%\ModCLI\.env` (hoặc tại thư mục gốc dự án khi dev):
-```env
-# Telegram Notification Bot (Tùy chọn)
-TELEGRAM_BOT_TOKEN=123456789:ABCdefGHIjklMNOpqrsTUVwxyz
-TELEGRAM_CHAT_ID=987654321
-
-# GitHub Gist API (Tùy chọn - Yêu cầu PAT có quyền gist)
-GITHUB_GIST_TOKEN=ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-```
+1. Clone repository về máy:
+   ```powershell
+   git clone https://github.com/codevcn/mod.git
+   cd mod
+   ```
+2. Cài đặt dependencies:
+   ```powershell
+   pip install -r requirements.txt
+   ```
+3. Kiểm tra môi trường và tính đồng bộ nội bộ:
+   ```powershell
+   python src/main.py doctor
+   ```
+4. *(Tùy chọn)* Thêm thư mục gốc repo vào User `PATH` để dùng `mod.cmd` từ mọi vị trí:
+   ```powershell
+   $repo = (Get-Location).Path
+   $current = [Environment]::GetEnvironmentVariable("Path", "User")
+   [Environment]::SetEnvironmentVariable("Path", "$current;$repo", "User")
+   ```
+   Khởi động lại terminal và chạy `mod --version`.
 
 ---
 
 ## Kiến Trúc Hệ Thống (Architecture)
 
-Mod CLI áp dụng mô hình kiến trúc **Dispatcher - Feature Script Pattern**:
+### Cấu trúc thư mục dự án
 
 ```text
-User Input: mod <type> <action> [args...] [-a] [--info]
+mod/
+├── mod.cmd                          # Wrapper Dev Mode gọi `py src\main.py %*`
+├── compress.cmd                     # Shortcut nén project (Dev Mode)
+├── print_project_tree.py            # Sinh project_tree.txt (tự loại trừ build/, dist/)
+├── requirements.txt                 # Dependencies runtime chính thức
+├── packaging/                       # Hệ thống đóng gói & nhận diện bộ cài đặt
+│   ├── assets/modcli.ico            # Biểu tượng chính thức (Modular Grid Prompt)
+│   ├── generate_icon.py             # Sinh .ico & .png từ bản vẽ Pillow phân giải cao
+│   ├── modcli.spec                  # Cấu hình PyInstaller --onedir (mod.exe + modw.exe)
+│   ├── modcli.iss                   # Script Inno Setup 6 (PATH, shortcuts, uninstall)
+│   ├── build_onedir.ps1             # Script build bản portable dist\ModCLI\
+│   └── build_installer.ps1          # Script build trọn gói Setup .exe, .zip & SHA256SUMS.txt
+├── data/
+│   └── media/audio/                 # Âm thanh mặc định cho Windows Toast
+├── docs/
+│   ├── branding/logos/              # Bộ 8 SVG concepts, lockups & showcase.html
+│   └── diagrams/                    # Sơ đồ kiến trúc hệ thống (system-architecture.html)
+├── src/
+│   ├── main.py                      # Central Dispatcher & routing cấp 1/cấp 2
+│   ├── configs/
+│   │   ├── app_paths.py             # Phân giải 2 vùng BUNDLE_DIR vs USER_DATA_DIR
+│   │   ├── setup_config.py          # Schema & resolver cho setup-config.json
+│   │   ├── build_profile.py         # Tách hành vi Dev Mode vs Packaged Mode
+│   │   ├── paths.py                 # Xuất hằng số đường dẫn cho toàn bộ feature
+│   │   └── version.py               # Single Source of Truth cho phiên bản (`1.0.1`)
+│   ├── contents/                    # Dữ liệu Read-Only (help.txt, app_features.yml, note.txt...)
+│   ├── utils/
+│   │   ├── inprocess.py             # Chạy feature in-process & làm mới path bindings
+│   │   ├── interactive_cli.py       # REPL + Tab Autocomplete + history
+│   │   ├── errors.py                # Hệ thống Exception & hiển thị lỗi thống nhất
+│   │   └── notifications/           # Adapter đa kênh (ntfy, telegram, toast)
+│   └── features/
+│       ├── registry.py              # Bảng đăng ký tĩnh 53 feature loaders cho PyInstaller
+│       ├── system/                  # Helper nội bộ (_print_feature_description, _git, _statuses...)
+│       ├── lock_keyboard/           # Khóa bàn phím Win32 + launchers/*.bat dual-mode
+│       ├── sync_to_gdrive/          # Đồng bộ & tải file Google Drive (rclone / gdown)
+│       ├── gist/                    # Quản lý & kiểm toán GitHub Gist
+│       ├── notify/                  # CLI gửi thông báo đa kênh
+│       ├── dev/                     # Công cụ Android ADB & scrcpy
+│       └── cloudflare/              # Cloudflare Quick Tunnel wrapper
+└── tests/                           # Bộ unit tests tự động (unittest)
+```
+
+### Luồng điều phối In-Process & Cô lập 2 tầng
+
+```text
+User Input: mod <type> <action> [args...] [--info | --help]
     │
     ▼
-mod.cmd  (Wrapper cực mỏng: @py "%~dp0src\main.py" %*)
+mod.exe (Console) / modw.exe (Windowless worker) / mod.cmd (Dev wrapper)
     │
     ▼
-src/main.py (Central Dispatcher)
-    ├── Tự động thiết lập UTF-8 Console
-    ├── Tách các Dispatcher Flags (--version / -v, --info / --des)
-    ├── Nếu không có tham số: Khởi chạy Interactive REPL (src/utils/interactive_cli.py)
-    ├── Xác định type & action hợp lệ
-    ├── Forward nguyên vẹn toàn bộ remaining_args
-    └── Điều hướng tới Handler tương ứng
-            │
-            ├── subprocess.run / Gọi Module nội bộ
-            ▼
-    src/features/<domain>/<script>.py
-    (Tự parse remaining_args, validate logic nghiệp vụ & thực thi độc lập)
+src/main.py
+    ├── Nếu args[0] == "--internal-lock-worker": chạy thẳng worker khóa phím nền
+    ├── Tách dispatcher flags (--version/-v, --info/--des, --help/-h)
+    ├── Áp dụng Build Profile (configs/build_profile.py: Dev vs Packaged Mode)
+    ├── Nếu không có tham số: khởi chạy REPL (utils/interactive_cli.py)
+    └── Điều hướng qua features/registry.py -> utils/inprocess.run_inprocess()
+            ├── Tạm gán sys.argv cho script đích
+            ├── Bắt SystemExit để trả exit code mà không làm văng REPL
+            └── Nếu chạy setup-config: gọi refresh_runtime_path_bindings() đồng bộ PATH tức thì
 ```
 
-### Nguyên Tắc Thiết Kế:
-1. **Dispatcher mỏng (Thin Dispatcher):** `src/main.py` không dùng `argparse` mà parse thủ công để bảo toàn tham số cho các script con; không chứa logic nghiệp vụ nặng.
-2. **Feature độc lập:** Mỗi script trong `src/features/` có thể chạy độc lập qua `python src/features/<script>.py [args]`.
-3. **Tài liệu tự sinh (Self-Documenting):** Lệnh `mod <type> <action> --info` tự động trích xuất catalog chi tiết từ `src/contents/app_features.yml`.
+**Phân tách dữ liệu Read-Only & Read-Write (`src/configs/app_paths.py`):**
+- **Tài nguyên nội bộ (`BUNDLE_DIR`):** Nằm ở `sys._MEIPASS` (`_internal/`) khi đóng gói hoặc thư mục gốc repo khi chạy Dev Mode (`src/contents/`, `data/media/audio/`).
+- **Dữ liệu người dùng (`USER_DATA_DIR`):** Mặc định tại `%APPDATA%\ModCLI` (có thể ghi đè qua `MOD_DATA_DIR`), lưu trữ `setup-config.json`, `.env`, `.mod_history`, `open_aliases.json`, `gdrive_configs.json` và bản chỉnh sửa riêng của `note.txt`.
+
+**Chế độ Packaged Mode vs Dev Mode (`src/configs/build_profile.py`):**
+- Khi chạy bản đóng gói (`sys.frozen`) hoặc `MOD_PACKAGED_MODE=1`, các lệnh bảo trì riêng của repo mã nguồn sẽ tự ẩn khỏi `ls`/`seek`/`--info`/REPL và bị chặn khi gọi:
+  - `mod compress` (nén cả repo) bị ẩn; **`mod compress folder`** và **`mod compress init-ignore`** vẫn hoạt động đầy đủ.
+  - `mod git commit`, `mod git remote`, `mod git stash`, `mod git drop` bị ẩn; **`mod git dl-folder`** và **`mod git dl-file`** vẫn hoạt động đầy đủ.
 
 ---
 
-## Cú Pháp & Quy Tắc Dòng Lệnh
+## Cấu Hình & Biến Môi Trường
 
-```bash
-mod <type> [action] [arguments...] [--info | --help]
-```
+### 1. Tệp cấu hình người dùng (`%APPDATA%\ModCLI\setup-config.json`)
 
-### Cờ Điều Phối Toàn Cục (Dispatcher Flags):
-| Cờ | Ý Nghĩa |
-| :--- | :--- |
-| `-v`, `--version` | In thông tin phiên bản chính thức và mô tả công cụ. |
-| `--info`, `--des` | In mô tả chi tiết, cú pháp, tóm tắt và điều kiện thực thi của lệnh lấy từ catalog YAML. |
-| `-h`, `--help` | Đứng một mình (`mod --help` / `mod -h`): in bảng trợ giúp tổng quát. Đi kèm `<type>` hoặc `<type> <action>`: hoạt động như alias của `--info`. |
+File được tự động khởi tạo sạch khi chạy lần đầu (không chứa đường dẫn riêng của máy dev) và quản lý qua `mod setup-config`:
 
----
-
-## Bảng Tra Cứu Toàn Bộ Nhóm Lệnh (Command Reference)
-
-### 1. Nhóm `paths` & `setup-config` - Cấu Hình & Kiểm Tra Đường Dẫn Tập Trung
-```bash
-mod setup-config               # Wizard tương tác cấu hình setup-config.json và API secrets (.env)
-mod setup-config show -k skill # Xem đường dẫn cấu hình khớp từ khóa 'skill'
-mod setup-config set skills_dir "D:/D-Documents/SKILLs" # Gán nhanh khóa cấu hình
-mod paths                      # In toàn bộ đường dẫn cấu hình và trạng thái tồn tại thực tế
-mod paths -k skill             # Lọc các đường dẫn có chứa từ khóa 'skill'
-mod path -k "me-mod"           # Hỗ trợ alias 'mod path'
-```
-
-### 2. Nhóm `skill` - Quản Lý AI Skills Chuẩn Open Agent Skills
-```bash
-mod skill set [skill_name] [dest]   # Copy skill từ kho trung tâm vào thư mục đích
-mod skill set [name] --project      # Cài đặt trực tiếp vào thư mục chuẩn .agents/skills của project
-mod skill prj [name]                # Alias cài đặt nhanh vào .agents/skills của project hiện tại (CWD)
-mod skill set [name] --agent agy    # Cài đặt vào thư mục Global của AI Agent (agy, codex, claude, all)
-mod skill set --key ssr             # Lọc skill theo từ khóa trước khi cài đặt
-mod skill find <keyword>            # Tìm kiếm skill trong kho theo tên hoặc đường dẫn (alias: mod skill search)
-mod skill list [-k key] [-f filter] # Liệt kê skill trong kho trung tâm (alias: mod skill ls, hỗ trợ lọc keyword & filter)
-mod skill list-project [-k] [-f]    # Liệt kê skill đang có trong project hiện tại (alias: mod skill ls-prj)
-mod skill open [-c]                 # Mở thư mục kho AI Skills trong Explorer (hoặc IDE với -c)
-mod skill on-invo [s] [-k] [-f]     # Bật tự động gọi skill (trong kho, agent --agent, hoặc project --prj, hỗ trợ -k/-f)
-mod skill off-invo [s] [-k] [-f]    # Tắt tự động gọi skill (trong kho, agent --agent, hoặc project --prj, hỗ trợ -k/-f)
-mod skill remove [skill_name]       # Xóa skill khỏi kho hoặc khỏi AI Agent (alias: mod skill rm)
-mod skill git-commit -m "msg"       # Đóng gói và đẩy thay đổi của kho AI Skills lên Git (nhánh hiện tại)
-```
-
-### 3. Nhóm `open` - Mở Nhanh Thư Mục & Quản Lý Alias
-```bash
-mod open                            # Mở thư mục gốc của project Mod trong Explorer
-mod open -c                         # Mở thư mục gốc trong IDE
-mod open ws                         # Mở thư mục VSCode Workspaces
-mod open env                        # Mở cửa sổ cấu hình biến môi trường Windows
-mod open mcp                        # Mở thư mục kho template MCP Servers
-mod open skills                     # Mở thư mục kho AI Skills (alias: mod skill open)
-mod open src-files [-c]             # Mở kho template mã nguồn Source-Files (hỗ trợ cờ -c mở IDE)
-mod open agy-mcp-conf               # Mở file cấu hình MCP của Google Antigravity bằng Notepad
-mod open codex-mcp-conf             # Mở file cấu hình MCP của OpenAI Codex bằng Notepad
-mod open clau-mcp-conf              # Mở file cấu hình MCP của Claude Code bằng Notepad
-mod open ssh-conf                   # Mở file cấu hình SSH (~/.ssh/config) bằng Notepad
-mod open agy-skills                 # Mở thư mục Global Skills của Antigravity
-mod open codex-skills               # Mở thư mục Global Skills của OpenAI Codex
-mod open clau-skills                # Mở thư mục Global Skills của Claude Code
-mod open add <alias> <path>         # Đăng ký alias mở nhanh thư mục tùy chỉnh
-mod open list                       # Xem danh sách alias đã đăng ký và trạng thái tồn tại (alias: mod open ls)
-mod open rm <alias>                 # Xóa một alias đã đăng ký
-mod open <alias> [-c]               # Mở thư mục theo alias trong Explorer hoặc IDE với -c
-```
-
-### 4. Nhóm `git` - Tự Động Hóa Git & Thao Tác GitHub
-```bash
-mod git commit -m "feat: my commit" # Tự động: git add . -> git commit -m -> git push origin main
-mod git dl-folder <github_url> [d]  # Tải đệ quy 1 thư mục từ GitHub repo về máy (không kèm .git)
-mod git dl-file <github_url> [d]    # Tải 1 file đơn lẻ từ GitHub repo về máy
-mod git stash list                  # Liệt kê các stash trong kho lưu trữ mod (alias: mod git stash ls)
-mod git drop [stash_index] [--all] [-y] # Xóa stash theo menu tương tác, số thứ tự hoặc xóa tất cả với --all
-mod git remote                      # In danh sách Git Remote URL hiện tại (git remote -v)
-```
-
-### 5. Nhóm `gist` - Quản Lý & Kiểm Toán GitHub Gist
-```bash
-mod gist list [--all]               # Liệt kê danh sách Gist của tài khoản dạng bảng trực quan
-mod gist create [files...] [--desc] # Tạo Gist mới từ file cục bộ hoặc nhập tương tác
-mod gist get <gist_id> [--raw file] # Xem metadata Gist, in nội dung raw hoặc lưu về máy (--save <dir>)
-mod gist update <gist_id> [--add]   # Cập nhật, thêm hoặc xóa file trong Gist
-mod gist delete <gist_id> [-y]      # Xóa vĩnh viễn 1 Gist (có bước xác nhận an toàn)
-mod gist audit                      # Quét toàn bộ Gist, kiểm toán dung lượng, cảnh báo file >8MB và rate limit
-mod gist rate                       # Kiểm tra hạn mức request GitHub API còn lại và thời gian reset
-mod gist reset [gist_id]            # Reset toàn bộ Gist của tài khoản hoặc đưa 1 Gist về placeholder
-```
-
-### 6. Nhóm `file` - Thao Tác Tệp Tin Hàng Loạt
-```bash
-mod file create                     # Mặc định chỉ tạo tệp đích tại thư mục hiện hành (không tạo thư mục cha)
-mod file create [--full-path|--full]# Tạo tệp giữ nguyên toàn bộ cấu trúc thư mục cha từ kho template
-mod file open [-c]                  # Mở thư mục kho template source-files trong Explorer (hoặc IDE với -c)
-mod file open-src [-c]              # Alias tương đương của 'mod file open' (hoặc 'mod open src-files')
-mod file add-src <file> [--folder]  # Thêm tệp vào kho template (hỗ trợ tạo đệ quy subfolder nhiều cấp)
-mod file rename <folder> [prefix]   # Đổi tên file hàng loạt thành <prefix>-1.ext, <prefix>-2.ext...
-mod file delete <folder> <exts>     # Xóa file cấp 1 theo danh sách đuôi (ví dụ: "tmp,log")
-mod file keep <folder> <ext>        # Chỉ giữ lại file có đuôi chỉ định, xóa tất cả các file còn lại
-```
-
-### 7. Nhóm `folder` - Thao Tác Thư Mục Chuyên Nghiệp
-```bash
-mod folder cr-linear <path> [-c ""] # Tạo chuỗi thư mục cha/con linear, tạo file không ghi đè nội dung
-mod folder create <dir> [pat] 1 5   # Tạo hàng loạt thư mục tự động tăng chỉ số
-mod folder merge <from> <to> [-y]   # Phân tích độ giao thoa cây thư mục và merge nội dung nguồn sang đích
-mod folder tree [path] [-l 2]       # In cây thư mục có giới hạn độ sâu và tự động thu gọn thư mục quá lớn
-mod folder dld-path [name]          # Cấu hình lại thư mục download mặc định cho tất cả Chrome profiles
-```
-
-### 8. Nhóm `find` - Tìm Kiếm File & Folder Tối Ưu (DFS Pruning)
-```bash
-mod find file [path] --name "*.ts"  # Tìm file theo tên/wildcard (tự động cắt tỉa thư mục rác node_modules...)
-mod find file [path] --name "app" -e # Tìm kiếm file khớp chính xác 100%
-mod find folder [path] --name "src" # Tìm thư mục theo tên/wildcard trong dự án
-```
-
-### 9. Nhóm `compress` - Nén Dự Án Thông Minh
-```bash
-mod compress [output_path]          # Nén dự án thành mod-{timestamp}.zip (hỗ trợ % / ETA & hủy bằng q/Esc/Ctrl+C)
-mod compress folder <path> [-i .ci] # Nén thư mục cục bộ theo .compressignore hoặc JSON (hỗ trợ % / ETA & hủy an toàn)
-mod compress init-ignore <path>     # Khởi tạo file .compressignore mẫu với các rule tùy chọn
-```
-
-### 10. Nhóm `notify` & `toast` - Thông Báo Đa Kênh
-```bash
-mod notify send "Build OK" --channel ntfy    # Gửi thông báo tới app điện thoại Ntfy (mặc định)
-mod notify send "Lỗi server" --channel telegram # Gửi thông báo tới nhóm Telegram
-mod notify send "Cảnh báo" --channel toast   # Gửi Windows Desktop Toast Notification
-mod notify test                     # Gửi thông báo test ping kiểm tra cấu hình kênh
-mod notify channels                 # Liệt kê trạng thái các kênh thông báo hỗ trợ
-mod toast "Hoàn tất" "Backup xong" --audio "D:/sound.mp3" # Bắn Toast notification kèm âm thanh tùy chỉnh
-mod toast --syntax                  # In cú pháp 1 dòng của mod toast để dễ dàng nhúng vào các batch script khác
-```
-
-### 11. Nhóm `code` & `edit` - Workspace & IDE
-```bash
-mod code                            # Mở thư mục mod trong IDE
-mod code ws                         # Mở file workspace (*.code-workspace) trong main-ws folder bằng VSCode
-mod code test / ts / js / py / ext  # Mở nhanh các thư mục testing/template tương ứng trong IDE
-mod edit to                         # Mở file PowerShell Profile ($PROFILE) trong Notepad
-mod edit note                       # Mở sổ tay ghi chú câu lệnh note.txt trong Notepad
-mod edit proms                      # Mở thư mục prompts của Template Replacer Extension
-mod edit ssh                        # Mở file cấu hình SSH (~/.ssh/config) trong Notepad
-```
-
-### 12. Nhóm Tiện Ích Khác (`run`, `print`, `tunnel`, `proxy`, `py`, `keep`, `lock-keyboard`)
-```bash
-mod keep                            # Giữ màn hình Windows luôn sáng (bấm 'q' hoặc Ctrl+C để dừng)
-mod lock-keyboard [--timeout 300]   # Khóa tạm thời bàn phím Windows bằng Win32 WH_KEYBOARD_LL (chuột vẫn hoạt động; tự mở sau 300s)
-mod lock-keyboard unlock / status   # Mở khóa hoặc kiểm tra trạng thái LOCKED/UNLOCKED (mở thư mục launcher chuột với 'launchers')
-mod run lock-keyboard               # Tên lệnh đầy đủ trong nhóm 'run' (hỗ trợ unlock | toggle | status | launchers)
-mod run unikey                      # Khởi động bộ gõ tiếng Việt UniKey
-mod run gen-qr                      # Nhập văn bản tương tác và sinh file ảnh QR Code
-mod run keep-awake [url] -i 5m      # Gửi HTTP GET định kỳ giữ server không bị sleep (Render, Kaggle...)
-mod run srt-count-line <file.srt>   # Thống kê và đếm số lượng dòng thoại trong file phụ đề SRT
-mod print pc-power [-n]             # In chi tiết thông số phần cứng CPU, RAM, Disk, GPU chuẩn Task Manager (hỗ trợ Notepad)
-mod print os                        # In thông tin hệ điều hành, CPU, RAM, Network adapter
-mod print note [--find <text>] [-n] # In hoặc tìm kiếm các lệnh hữu ích trong note.txt kèm tô màu cú pháp
-mod print stts / ws / curl / dir    # In mã trạng thái, danh sách workspace, cURL CRUD snippet, source dir
-mod tunnel [port]                   # Mở Cloudflare Quick Tunnel trỏ tới localhost (mặc định 3000) kèm QR, thoát an toàn bằng q/Esc/Ctrl+C
-mod proxy test <ip:port:user:pass>  # Kiểm tra kết nối proxy qua Python, cURL và lấy IP thật qua ipify
-mod py env                          # Thiết lập toàn diện venv Python, nâng cấp pip và tạo file kích hoạt nhanh
-```
-
-### 13. Nhóm `dev` & `aroidkeep` - Công Cụ Dev & Điều Khiển Android (`adb`, `scrcpy`)
-```bash
-mod dev aroid-keep [--connection usb] [-s <serial>] # Bật giữ sáng màn hình Android qua ADB & verify stay_on_while_plugged_in (hiện menu chọn kết nối/thiết bị nếu thiếu cờ)
-mod aroidkeep [--connection usb] [-s <serial>]      # Alias rút gọn cấp 1 của 'mod dev aroid-keep'
-mod dev aroid-shut [-s <serial>]                    # Tắt giữ sáng màn hình Android qua ADB (svc power stayon false -> 0)
-mod dev aroid-control [-s <serial>] [scrcpy_flags]  # Mở scrcpy điều khiển điện thoại trên PC (alias: aroid-ctrl, aroid-scrcpy)
-mod dev scrcpy-exit                                 # Hủy tất cả tiến trình scrcpy đang chạy (alias: mod dev scrcpy-quit)
-```
-
-### 14. Tra Cứu, Liệt Kê & Chẩn Đoán (`seek`, `list`, `ls`, `doctor`)
-```bash
-mod seek <keyword>                  # Tìm kiếm các type & action chứa từ khóa kèm ý nghĩa (case-insensitive)
-mod ls                              # Liệt kê danh sách tất cả các type và action hiện có (chỉ tên)
-mod ls -k <keyword>                 # Lọc danh sách type và action theo từ khóa (chỉ tên, hỗ trợ -k, --key)
-mod list --key <keyword>            # Alias của mod ls
-mod doctor [--strict] [--verbose]   # Chẩn đoán Python, dependencies, CLI ngoài (adb, scrcpy...), .env, paths & đồng bộ registry
-```
-
----
-
-## Chế Độ Tương Tác REPL & Tab Autocomplete
-
-Khi bạn gõ lệnh `mod` trên terminal mà không truyền bất kỳ tham số nào:
 ```powershell
-mod
+mod setup-config                                # Mở Wizard thiết lập từng bước
+mod setup-config show [-k <keyword>]            # Xem tất cả khóa, nguồn ([USER] / [MẶC ĐỊNH] / [SUY DIỄN])
+mod setup-config set skills_dir "D:/AI/SKILLs"  # Đặt 1 khóa bất kỳ (chấp nhận key JSON hoặc tên biến LEGACY)
+mod setup-config unset skills_dir               # Xóa tùy chỉnh về mặc định
+mod setup-config reset [-y]                     # Khôi phục cấu hình mặc định sạch
+mod setup-config secrets                        # Hướng dẫn tạo/nạp %APPDATA%\ModCLI\.env
+mod setup-config path                           # In vị trí USER_DATA_DIR, setup-config.json và .env active
 ```
-Hệ thống sẽ chuyển sang giao diện tương tác **REPL thông minh**:
-- **Bắt phím thời gian thực:** Không cần gõ xong mới Enter, hệ thống bắt phím trực tiếp bằng `msvcrt`.
-- **Tab Autocomplete cho Type:** Gõ tiền tố (ví dụ `sk`) và nhấn `Tab` để tự động hoàn thành thành `skill` (nhấn Tab liên tiếp để xoay vòng danh sách A-Z).
-- **Tab Autocomplete cho Action:** Sau khi có type, nhấn `Tab` để hoàn thành action của type đó (ví dụ `mod skill <Tab>` sẽ xoay vòng `find`, `list`, `open`, `set`...).
-- **Lịch sử lệnh:** Dùng phím mũi tên `↑` và `↓` để duyệt lại các lệnh đã từng thực thi trong quá khứ (lưu tại `data/credentials/.mod_history`).
-- **Thoát nhanh:** Gõ `q` hoặc `exit` để thoát; gõ `h` hoặc `help` để xem bảng trợ giúp.
+
+| Nhóm | Khóa (`setup-config.json`) | Biến tương ứng (`configs/paths.py`) | Mặc định | Ghi chú / Env override |
+| :--- | :--- | :--- | :--- | :--- |
+| **Core** | `appdata_dir` | `APPDATA_FOLDER` | `%APPDATA%\ModCLI` | Ghi đè qua `MOD_APPDATA_DIR` |
+| **Core** | `downloads_dir` | `DEFAULT_DOWNLOAD_DIR` | `~/Downloads` | Ghi đè qua `MOD_DOWNLOADS_DIR` |
+| **Core** | `chrome_user_data_dir` | `CHROME_USER_DATA_DIR` | `%LOCALAPPDATA%\Google\Chrome\User Data` | Dùng cho `mod folder dld-path` |
+| **Dev / Optional** | `skills_dir` | `SKILLS_FOLDER_PATH` | `""` (trống) | Kho AI Skills tập trung (`mod skill`) |
+| **Dev / Optional** | `mcp_dir` | `LOCAL_ABSOLUTE_FOLDER_PATH` | `""` (trống) | Kho MCP server templates (`mod mcp set`) |
+| **Dev / Optional** | `workspaces_dir`, `vscode_main_ws_dir` | `VSCODE_WORKSPACES_FOLDER`, `VSCODE_MAIN_WS_FOLDER` | `""` / `<workspaces_dir>/main-ws` | Tự suy diễn `main-ws` nếu đặt `workspaces_dir` |
+| **Dev / Optional** | `testing_dir`, `testing_js_ts_dir`, `testing_py_dir` | `TESTING_FOLDER`, `TESTING_JS_TS_FOLDER`, `TESTING_PY_FOLDER` | `""` / `js-ts`, `py` | Tự suy diễn nhánh con khi đặt `testing_dir` |
+| **Dev / Optional** | `source_files_dir`, `browser_extensions_dir`, `template_replacer_dir`, `nestjs_template_dir`, `express_ts_template_dir`, `unikey_path` | `SOURCE_FILES_FOLDER`, `BROWSER_EXTENSIONS_FOLDER`, ... | `""` (trống) | Các đường dẫn Dev/IDE tùy chọn |
+| **Agent / SSH** | `ssh_config_path`, `antigravity_*`, `codex_*`, `claude_*` | `SSH_CONFIG_PATH`, `ANTIGRAVITY_*`, `CODEX_*`, `CLAUDE_*` | Theo thư mục `$HOME` chuẩn | Tự động theo hồ sơ người dùng hiện tại |
+
+### 2. Biến môi trường & Bí mật runtime (`.env`)
+
+Hệ thống ưu tiên nạp `%APPDATA%\ModCLI\.env` (và fallback sang `<repo>\.env` khi chạy Dev Mode):
+
+| Biến môi trường | Bắt buộc | Mặc định / Mô tả |
+| :--- | :--- | :--- |
+| `MOD_DATA_DIR` | Không | Ghi đè thư mục lưu dữ liệu người dùng (hữu ích cho sandbox/CI test) |
+| `MOD_PACKAGED_MODE` | Không | Đặt `1` để giả lập Packaged Mode khi chạy trực tiếp từ nguồn Python |
+| `GITHUB_GIST_TOKEN` | Cho `mod gist` | Personal Access Token có quyền `gist` |
+| `GITHUB_REQUEST_TIMEOUT` | Không | Timeout gọi GitHub API tính bằng giây (mặc định `15`) |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Cho Telegram | Token & Chat ID dùng bởi `mod notify --channel telegram` |
+| `NTFY_SERVER_URL`, `NTFY_TOKEN` | Không | Endpoint & token ntfy tùy chỉnh (mặc định server `https://ntfy.sh`, topic `any-mod-automation-N3RT8P2L`) |
 
 ---
 
-## Bảo Trì & Mở Rộng Tính Năng
+## Bảng Tra Cứu Lệnh & Chế Độ REPL
 
-Dự án có tài liệu quy chuẩn tác nghiệp chuẩn (SOP) dành cho cả Developer và AI Agent:
+> Chi tiết tham số đầy đủ của toàn bộ các lệnh nằm tại [`src/contents/help.txt`](./src/contents/help.txt) và [`src/contents/app_features.yml`](./src/contents/app_features.yml), hoặc chạy trực tiếp `mod <type> <action> --info`.
 
-- **Bối cảnh kiến trúc & cấu hình cho AI Agent:** Xem tại [`PROJECT_CONTEXT.md`](file:///d:/D-Documents/TOOLs/mod/PROJECT_CONTEXT.md).
-- **Quy trình thêm/sửa/xóa tính năng chuẩn mực:** Xem tại [`.agent/skills/mod-cli-developer/SKILL.md`](file:///d:/D-Documents/TOOLs/mod/.agent/skills/mod-cli-developer/SKILL.md).
-- **Quy trình kiểm tra, review và Git commit:** Xem tại [`.agent/skills/mod-git-commit/SKILL.md`](file:///d:/D-Documents/TOOLs/mod/.agent/skills/mod-git-commit/SKILL.md).
+### Chế độ tương tác REPL
+Gõ `mod` không kèm tham số để mở REPL: hỗ trợ bắt phím thời gian thực (`msvcrt`), nhấn **`Tab`** tự động xoay vòng hoàn thành `Type` / `Action`, phím **`↑`/`↓`** duyệt lịch sử từ `%APPDATA%\ModCLI\.mod_history`, **`h`/`help`** xem hướng dẫn và **`q`/`exit`** để thoát.
 
-### Quy Tắc Đồng Bộ Khi Thêm Lệnh Mới:
-Khi bổ sung một tính năng mới vào Mod CLI:
-1. Tạo script nghiệp vụ độc lập trong `src/features/<tên_tính_năng>.py`.
-2. Khai báo hằng số và định tuyến trong `src/main.py`.
-3. Đăng ký autocomplete trong `TYPE_ACTION_MAP` tại `src/utils/interactive_cli.py`.
-4. Cập nhật tài liệu tóm tắt trong `src/contents/help.txt` (phục vụ `mod --help`).
-5. Cập nhật catalog mô tả chi tiết trong `src/contents/app_features.yml` (phục vụ cờ `--info`).
-6. Kiểm tra tính năng: `mod <type> <action> --info` và chạy thử nghiệm thực tế.
+### Tóm tắt các nhóm lệnh chính
+
+| Nhóm lệnh (`type`) | Các hành động tiêu biểu |
+| :--- | :--- |
+| `setup-config`, `paths`, `doctor` | Wizard & CLI quản lý `setup-config.json`, kiểm tra trạng thái đường dẫn, chẩn đoán hệ thống |
+| `ls`, `list`, `seek` | Liệt kê tên lệnh (`mod ls -k <kw>`) hoặc tìm kiếm lệnh kèm giải thích (`mod seek <kw>`) |
+| `open`, `code`, `edit` | Mở thư mục hệ thống/IDE, quản lý alias đường dẫn cá nhân (`add`, `list`, `rm`, `<alias>`), mở file kèm Focus/Browser (`open file`) |
+| `file`, `folder`, `find` | Tạo/đổi tên/xóa/lọc đuôi file hàng loạt, tạo cây linear (`cr-linear`), merge thư mục, cấu hình Chrome downloads, tìm kiếm DFS cắt tỉa thư mục rác |
+| `compress` | `compress folder <path>` (tiến độ `%` / `ETA`, `.compressignore` / JSON config, hủy an toàn bằng `q`/`Esc`/`Ctrl+C`), `compress init-ignore`; Dev Mode có thêm `mod compress` nén cả repo |
+| `git`, `gist`, `gdrive` | Tải thư mục/file lẻ từ GitHub repo (`dl-folder`, `dl-file`); Dev Mode có `commit`, `stash`, `drop`, `remote`; CRUD & kiểm toán GitHub Gist; đồng bộ Google Drive qua `rclone` / `gdown` |
+| `skill`, `mcp` | Cài đặt AI Skills vào project (`.agents/skills`) hoặc Global Agent (`agy`, `codex`, `claude`, `all`), `find`, `list`, `on-invo` / `off-invo`, mở cấu hình MCP |
+| `notify`, `toast` | Gửi thông báo `ntfy` (mặc định), `telegram`, Windows `toast` kèm âm thanh `.mp3`/`.wav` |
+| `lock-keyboard`, `keep`, `run` | Khóa/mở khóa bàn phím Windows (`lock`, `unlock`, `toggle`, `status`, `launchers`), giữ sáng màn hình (`keep`), tạo mã QR (`run gen-qr`), giữ server không ngủ (`run keep-awake`), đếm dòng `.srt`, mở UniKey |
+| `dev`, `aroidkeep`, `tunnel`, `proxy`, `py`, `print` | Điều khiển Android qua ADB & `scrcpy`, mở Cloudflare Quick Tunnel (`tunnel`), kiểm tra proxy (`proxy test`), tạo venv Python (`py env`), in cURL/OS/Power/Note |
 
 ---
 
-## Giấy Phép & Tác Quyền
+## Đóng Gói & Phát Hành Production
 
-Dự án phát triển bởi **codevcn** phục vụ mục đích tự động hóa quy trình làm việc cá nhân trên hệ điều hành Windows.
-Mã nguồn mở phục vụ học tập, tùy biến và tham khảo kiến trúc CLI Dispatcher.
+Tất cả công cụ build nằm trong [`packaging/`](./packaging) và xuất sản phẩm ra thư mục `dist/` (đã được ignore khỏi Git):
+
+| Lệnh PowerShell | Mô tả tác vụ |
+| :--- | :--- |
+| `python packaging/generate_icon.py --png docs/branding/logos/mod-app-icon-512.png` | Tái tạo biểu tượng `packaging/assets/modcli.ico` (16..256px) và PNG từ hình mẫu Modular Grid Prompt |
+| `powershell -ExecutionPolicy Bypass -File .\packaging\build_onedir.ps1` | Build PyInstaller `--onedir` (`dist\ModCLI\mod.exe`, `modw.exe`, `launchers\*.bat`, `_internal\`) và kiểm tra không rò rỉ `.env` / tệp nhạy cảm |
+| `powershell -ExecutionPolicy Bypass -File .\packaging\build_installer.ps1` | Chạy build `--onedir`, biên dịch Inno Setup thành `ModCLI-Setup-v<ver>.exe`, đóng gói `ModCLI-Portable-v<ver>-win64.zip` và tạo `SHA256SUMS.txt` trong `dist\installer\` |
+
+---
+
+## Kiểm Thử (Testing)
+
+```powershell
+# 1. Kiểm tra biên dịch bytecode toàn bộ mã nguồn và tests
+python -m compileall -q src tests
+
+# 2. Chạy toàn bộ bộ unit tests
+python -m unittest discover -s tests -v
+
+# 3. Kiểm tra giả lập Packaged Mode từ mã nguồn
+$env:MOD_PACKAGED_MODE = "1"; python src/main.py doctor; Remove-Item Env:MOD_PACKAGED_MODE
+```
+
+| File test (`tests/`) | Phạm vi bao phủ |
+| :--- | :--- |
+| `tests/test_setup_config.py` | Phân giải đường dẫn 2 tầng, nạp `setup-config.json`, reload `paths` và không hardcode đường dẫn cá nhân |
+| `tests/test_inprocess_and_profile.py` | Điều phối in-process, toàn bộ 53 loaders trong `FEATURE_LOADERS`, lọc/chặn lệnh ở Packaged Mode và worker đóng gói |
+| `tests/test_lock_keyboard.py` | Mock Win32 Mutex/Event và kiểm tra vòng đời khóa/mở khóa/trạng thái mà không cài hook thật |
+| `tests/test_packaging_artifacts.py` | Kiểm tra tính hợp lệ file `.ico` và đồng bộ phiên bản giữa `version.py`, `modcli.spec` và `modcli.iss` |
+
+---
+
+## Xử Lý Sự Cố (Troubleshooting)
+
+- **Gõ `mod` báo không tìm thấy lệnh sau khi cài đặt:** Mở cửa sổ Terminal / PowerShell mới để Windows nạp lại `PATH` được `ChangesEnvironment=yes` cập nhật, hoặc gọi trực tiếp `"%LOCALAPPDATA%\Programs\ModCLI\mod.exe"`.
+- **Không gõ được phím khi dùng `mod lock-keyboard`:** Bàn phím đang ở trạng thái khóa tạm thời (chuột vẫn dùng bình thường). Click đúp file `launchers\unlock.bat` (trong thư mục cài đặt hoặc Desktop shortcut nếu đã tạo) hoặc chờ hết timeout (mặc định 300s).
+- **`mod doctor` báo `[WARN]` ở các CLI ngoài (`rclone`, `adb`, `scrcpy`, `cloudflared`):** Đây là công cụ tùy chọn; các tính năng cốt lõi vẫn chạy bình thường, chỉ cần cài và thêm vào `PATH` khi dùng nhóm lệnh tương ứng.
+- **`mod gist` hoặc `mod notify --channel telegram` báo thiếu token:** Chạy `mod setup-config secrets` hoặc thêm `GITHUB_GIST_TOKEN` / `TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID` vào `%APPDATA%\ModCLI\.env`.
+- **Cần đưa cấu hình đường dẫn về trạng thái sạch ban đầu:** Chạy `mod setup-config reset`.
+
+---
+
+## Bộ Nhận Diện Thương Hiệu & Tài Liệu Tham Khảo
+
+- **Bộ logo chính thức (Modular Grid Prompt):** Xem bản trình diễn tương tác tại [`docs/branding/logos/showcase.html`](./docs/branding/logos/showcase.html) (`mod open file "./docs/branding/logos/showcase.html" --browser`), cùng 8 biến thể SVG và app icon tại [`docs/branding/logos/`](./docs/branding/logos).
+- **Tài liệu kiến trúc & mở rộng:** [`ARCHITECTURE.md`](./ARCHITECTURE.md), [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md), [`docs/diagrams/system-architecture.html`](./docs/diagrams/system-architecture.html), [`.agent/skills/mod-cli-developer/SKILL.md`](./.agent/skills/mod-cli-developer/SKILL.md).
+
+---
+
+## Tác Quyền & Ghi Chú
+
+Phát triển bởi **codevcn** cho quy trình tự động hóa và tăng năng suất làm việc trên hệ điều hành Windows. Repository chưa đính kèm tệp `LICENSE` riêng; liên hệ tác giả qua [GitHub (`codevcn/mod`)](https://github.com/codevcn/mod) nếu cần trao đổi điều khoản sử dụng thương mại.

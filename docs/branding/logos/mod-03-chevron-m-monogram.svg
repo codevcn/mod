@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" role="img" aria-labelledby="mod03-title">
+  <title id="mod03-title">Mod CLI - Interlocked Chevron Monogram</title>
+  <g id="left-blade">
+    <path fill="currentColor" d="M 16 79 L 16 21 L 31 21 L 50 53 L 43 65 L 29 41 L 29 79 Z"/>
+  </g>
+  <g id="right-blade">
+    <path fill="currentColor" d="M 84 79 L 84 21 L 69 21 L 50 53 L 57 65 L 71 41 L 71 79 Z"/>
+  </g>
+  <g id="center-caret">
+    <polygon fill="currentColor" points="50,64 60,80 40,80"/>
+  </g>
+</svg>

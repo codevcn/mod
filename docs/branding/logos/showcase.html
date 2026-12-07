@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mod CLI · Brand Identity & Logo Set Showcase</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-page: #070b14;
+      --bg-surface: #0f172a;
+      --bg-stage: #0b1120;
+      --bg-card-hover: #131f38;
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(34, 211, 238, 0.45);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #22d3ee;
+      --ink-color: #22d3ee;
+      --stage-pattern: none;
+      --font-sans: 'Geist', 'Segoe UI', system-ui, sans-serif;
+      --font-serif: 'Instrument Serif', Georgia, serif;
+      --font-mono: 'Geist Mono', Consolas, ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-page);
+      color: var(--text-primary);
+      min-height: 100vh;
+      padding: 2.5rem 1.5rem 4rem;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    body[data-surface="void"] {
+      --bg-page: #05070c;
+      --bg-surface: #0b0f19;
+      --bg-stage: #05070c;
+      --bg-card-hover: #111827;
+      --border: rgba(255, 255, 255, 0.1);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --stage-pattern: none;
+    }
+
+    body[data-surface="frosted"] {
+      --bg-page: radial-gradient(circle at 20% 0%, #172554 0%, #090d16 55%, #05070b 100%);
+      --bg-surface: rgba(15, 23, 42, 0.72);
+      --bg-stage: rgba(30, 41, 59, 0.45);
+      --bg-card-hover: rgba(30, 41, 59, 0.85);
+      --border: rgba(148, 163, 184, 0.22);
+      --text-primary: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --stage-pattern: radial-gradient(rgba(34, 211, 238, 0.08) 1px, transparent 1px);
+    }
+
+    body[data-surface="led"] {
+      --bg-page: #06090f;
+      --bg-surface: #0c121e;
+      --bg-stage: #05080d;
+      --bg-card-hover: #10192b;
+      --border: rgba(34, 211, 238, 0.2);
+      --text-primary: #e2e8f0;
+      --text-secondary: #94a3b8;
+      --stage-pattern: linear-gradient(to right, rgba(34, 211, 238, 0.06) 1px, transparent 1px),
+                       linear-gradient(to bottom, rgba(34, 211, 238, 0.06) 1px, transparent 1px);
+    }
+
+    body[data-surface="editorial"] {
+      --bg-page: #f4f2ee;
+      --bg-surface: #ffffff;
+      --bg-stage: #f8f7f4;
+      --bg-card-hover: #ffffff;
+      --border: rgba(45, 49, 66, 0.14);
+      --border-strong: #eb6c36;
+      --text-primary: #1f2430;
+      --text-secondary: #4f5d75;
+      --text-muted: #7a8399;
+      --accent: #eb6c36;
+      --stage-pattern: none;
+    }
+
+    body[data-surface="swiss"] {
+      --bg-page: #ffffff;
+      --bg-surface: #ffffff;
+      --bg-stage: #f8fafc;
+      --bg-card-hover: #f8fafc;
+      --border: rgba(15, 23, 42, 0.14);
+      --border-strong: #0f172a;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent: #0284c7;
+      --stage-pattern: none;
+    }
+
+    body[data-surface="clinical"] {
+      --bg-page: #eef2f7;
+      --bg-surface: #ffffff;
+      --bg-stage: #f8fafc;
+      --bg-card-hover: #ffffff;
+      --border: rgba(15, 23, 42, 0.1);
+      --border-strong: #0284c7;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent: #0284c7;
+      --stage-pattern: radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+    }
+
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 1.5rem;
+      padding-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 1.75rem;
+    }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(2rem, 3.2vw, 2.85rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.08;
+    }
+
+    .subtitle {
+      margin-top: 0.55rem;
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      max-width: 680px;
+      line-height: 1.55;
+    }
+
+    .meta-pill {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      padding: 0.5rem 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--bg-surface);
+      white-space: nowrap;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.25rem;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 2rem;
+      backdrop-filter: blur(12px);
+    }
+
+    .control-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .control-label {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      margin-right: 0.35rem;
+    }
+
+    .btn-chip {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      padding: 0.38rem 0.72rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .btn-chip:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .btn-chip.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #08101c;
+      font-weight: 600;
+    }
+
+    .swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 2px solid var(--border);
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .swatch:hover { transform: scale(1.1); }
+    .swatch.active {
+      border-color: var(--text-primary);
+      box-shadow: 0 0 0 2px var(--accent);
+    }
+
+    input[type="color"] {
+      width: 28px;
+      height: 28px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: transparent;
+      cursor: pointer;
+      padding: 2px;
+    }
+
+    .section-title {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin: 2.25rem 0 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .section-title::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(275px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+      backdrop-filter: blur(12px);
+    }
+
+    .card:hover {
+      transform: translateY(-3px);
+      border-color: var(--border-strong);
+      background: var(--bg-card-hover);
+    }
+
+    .stage {
+      height: 196px;
+      background-color: var(--bg-stage);
+      background-image: var(--stage-pattern);
+      background-size: 16px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-bottom: 1px solid var(--border);
+      position: relative;
+      padding: 1.25rem;
+    }
+
+    .stage-index {
+      position: absolute;
+      top: 0.75rem;
+      left: 0.85rem;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-muted);
+    }
+
+    .stage-pattern-tag {
+      position: absolute;
+      top: 0.72rem;
+      right: 0.85rem;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      padding: 0.18rem 0.5rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      background: var(--bg-surface);
+    }
+
+    .logo-mark {
+      color: var(--ink-color);
+      transition: transform 0.22s ease, color 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card:hover .logo-mark svg.primary-svg {
+      transform: scale(1.06);
+    }
+
+    .logo-mark svg.primary-svg {
+      width: 108px;
+      height: 108px;
+      transition: transform 0.22s ease;
+    }
+
+    .scale-strip {
+      display: none;
+      align-items: flex-end;
+      gap: 1.15rem;
+      color: var(--ink-color);
+    }
+
+    .scale-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .scale-item span {
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      color: var(--text-muted);
+    }
+
+    body.show-scales .logo-mark { display: none; }
+    body.show-scales .scale-strip { display: flex; }
+
+    .card-body {
+      padding: 1.1rem 1.15rem 1.15rem;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 0.65rem;
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .card-rationale {
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      line-height: 1.5;
+      flex: 1;
+    }
+
+    .card-actions {
+      display: flex;
+      gap: 0.5rem;
+      padding-top: 0.4rem;
+      border-top: 1px solid var(--border);
+      margin-top: 0.2rem;
+    }
+
+    .action-btn {
+      flex: 1;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      padding: 0.45rem 0.5rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+      text-decoration: none;
+    }
+
+    .action-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .lockups-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+
+    @media (max-width: 720px) {
+      .lockups-grid { grid-template-columns: 1fr; }
+    }
+
+    .lockup-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.35rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .lockup-stage {
+      min-height: 132px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      border: 1px solid var(--border);
+    }
+
+    .lockup-stage.dark-bg { background: #090d16; }
+    .lockup-stage.light-bg { background: #f8fafc; }
+
+    .toast {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #22d3ee;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      padding: 0.65rem 1rem;
+      border-radius: 10px;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 99;
+    }
+
+    .toast.visible { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body data-surface="frosted">
+  <div class="container">
+    <header class="header">
+      <div>
+        <div class="eyebrow">Mod CLI · Brand Identity System (v1.0.0)</div>
+        <h1>Logo Concept Matrix &amp; Lockup Suite</h1>
+        <p class="subtitle">
+          8 phương án logo vector <code>viewBox="0 0 100 100"</code> hỗ trợ <code>currentColor</code> và bộ app icon / wordmark sẵn dùng cho README, GitHub, Windows Installer và <code>modcli.ico</code>.
+        </p>
+      </div>
+      <div class="meta-pill">8 SVG Marks · 4 Brand Lockups</div>
+    </header>
+
+    <section class="controls" aria-label="Brand preview controls">
+      <div class="control-group">
+        <span class="control-label">Nền (Style)</span>
+        <button class="btn-chip" data-surface-btn="void">Void</button>
+        <button class="btn-chip active" data-surface-btn="frosted">Frosted</button>
+        <button class="btn-chip" data-surface-btn="led">LED Matrix</button>
+        <button class="btn-chip" data-surface-btn="editorial">Editorial</button>
+        <button class="btn-chip" data-surface-btn="swiss">Swiss Flat</button>
+        <button class="btn-chip" data-surface-btn="clinical">Clinical</button>
+      </div>
+
+      <div class="control-group">
+        <span class="control-label">Màu sắc</span>
+        <button class="swatch active" style="background:#22d3ee" data-ink="#22d3ee" title="Cyan Tech"></button>
+        <button class="swatch" style="background:#34d399" data-ink="#34d399" title="Emerald Signal"></button>
+        <button class="swatch" style="background:#eb6c36" data-ink="#eb6c36" title="Editorial Terracotta"></button>
+        <button class="swatch" style="background:#0f172a" data-ink="#0f172a" title="Obsidian Ink"></button>
+        <button class="swatch" style="background:#f8fafc" data-ink="#f8fafc" title="Pure Chalk"></button>
+        <input type="color" id="inkPicker" value="#22d3ee" aria-label="Custom ink color">
+      </div>
+
+      <div class="control-group">
+        <button class="btn-chip" id="toggleScales">Chế độ kích thước: 16 / 24 / 48 / 96px</button>
+      </div>
+    </section>
+
+    <div class="section-title">01 · 8 Phương Án Logo Độc Lập (Vector currentColor)</div>
+    <main class="grid" id="variantsGrid"></main>
+
+    <div class="section-title">02 · Bộ App Icon &amp; Wordmark Sẵn Dùng (Full-Color)</div>
+    <section class="lockups-grid" id="lockupsGrid"></section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const VARIANTS = [
+      {
+        id: "mod-01-modular-prompt",
+        index: "01 · CHÍNH THỨC",
+        name: "Modular Grid Prompt",
+        pattern: "Official Brand",
+        rationale: "Kết hợp dấu nhắc terminal '>' bên trái với lưới mô-đun 2x2 và thanh lệnh '_' bên phải — phản ánh trực diện triết lý `mod <type> <action>`.",
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none"><g id="prompt-chevron"><path d="M 19 26 L 44 50 L 19 74" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></g><g id="module-grid"><rect x="56" y="22" width="12.5" height="12.5" rx="3" fill="currentColor"/><rect x="73.5" y="22" width="12.5" height="12.5" rx="3" stroke="currentColor" stroke-width="3"/><rect x="56" y="39.5" width="12.5" height="12.5" rx="3" stroke="currentColor" stroke-width="3"/><rect x="73.5" y="39.5" width="12.5" height="12.5" rx="3" fill="currentColor"/></g><g id="command-bar"><rect x="56" y="64" width="30" height="10" rx="5" fill="currentColor"/></g></svg>`
+      },
+      {
+        id: "mod-02-dispatcher-hub",
+        index: "02",
+        name: "Dispatcher Node Hub",
+        pattern: "Node Network",
+        rationale: "Lõi lục giác trung tâm (tầng `main.py` điều phối in-process) tỏa ra 6 nút tính năng luân phiên đặc/rỗng, nhấn mạnh mạng lưới 53 module đăng ký tĩnh.",
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none"><g id="routing-spokes" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"><line x1="65" y1="50" x2="78" y2="50"/><line x1="57.5" y1="63" x2="64" y2="74.2"/><line x1="42.5" y1="63" x2="36" y2="74.2"/><line x1="35" y1="50" x2="22" y2="50"/><line x1="42.5" y1="37" x2="36" y2="25.8"/><line x1="57.5" y1="37" x2="64" y2="25.8"/></g><g id="central-dispatcher"><path fill-rule="evenodd" fill="currentColor" d="M 50 32 L 65.59 41 L 65.59 59 L 50 68 L 34.41 59 L 34.41 41 Z M 44.5 42.5 L 57.5 50 L 44.5 57.5 L 44.5 53 L 50.5 50 L 44.5 47 Z"/></g><g id="feature-nodes"><circle cx="84.5" cy="50" r="6" fill="currentColor"/><circle cx="67.25" cy="79.9" r="5.5" stroke="currentColor" stroke-width="3.2"/><circle cx="32.75" cy="79.9" r="6" fill="currentColor"/><circle cx="15.5" cy="50" r="5.5" stroke="currentColor" stroke-width="3.2"/><circle cx="32.75" cy="20.1" r="6" fill="currentColor"/><circle cx="67.25" cy="20.1" r="5.5" stroke="currentColor" stroke-width="3.2"/></g></svg>`
+      },
+      {
+        id: "mod-03-chevron-m-monogram",
+        index: "03",
+        name: "Interlocked Chevron M",
+        pattern: "Monogram",
+        rationale: "Chữ 'M' kiến trúc sắc nét cấu thành từ hai lưỡi chevron ghép đối xứng cùng dấu caret '^' ở đáy — giữ độ nhận diện cực tốt ở cỡ 16px taskbar & .ico.",
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none"><g id="left-blade"><path fill="currentColor" d="M 16 79 L 16 21 L 31 21 L 50 53 L 43 65 L 29 41 L 29 79 Z"/></g><g id="right-blade"><path fill="currentColor" d="M 84 79 L 84 21 L 69 21 L 50 53 L 57 65 L 71 41 L 71 79 Z"/></g><g id="center-caret"><polygon fill="currentColor" points="50,64 60,80 40,80"/></g></svg>`
+      },
+      {
+        id: "mod-04-orbital-command-matrix",
+        index: "04",
+        name: "Orbital Command Matrix",
+        pattern: "Dot Matrix",
+        rationale: "Cấu trúc chấm tròn đồng tâm (12 chấm vòng ngoài, 6 chấm vòng trong) quay quanh nút thực thi trung tâm, gợi hình ảnh bộ điều phối tự động hóa đa tác vụ.",
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none"><g id="outer-dot-ring" fill="currentColor"><circle cx="50" cy="14" r="3.6"/><circle cx="68" cy="18.8" r="3.6"/><circle cx="81.2" cy="32" r="3.6"/><circle cx="86" cy="50" r="3.6"/><circle cx="81.2" cy="68" r="3.6"/><circle cx="68" cy="81.2" r="3.6"/><circle cx="50" cy="86" r="3.6"/><circle cx="32" cy="81.2" r="3.6"/><circle cx="18.8" cy="68" r="3.6"/><circle cx="14" cy="50" r="3.6"/><circle cx="18.8" cy="32" r="3.6"/><circle cx="32" cy="18.8" r="3.6"/></g><g id="inner-dot-ring" fill="currentColor"><circle cx="61.5" cy="30.1" r="4.3"/><circle cx="73" cy="50" r="4.3"/><circle cx="61.5" cy="69.9" r="4.3"/><circle cx="38.5" cy="69.9" r="4.3"/><circle cx="27" cy="50" r="4.3"/><circle cx="38.5" cy="30.1" r="4.3"/></g><g id="command-core"><circle cx="50" cy="50" r="13.5" stroke="currentColor" stroke-width="3.2"/><polygon fill="currentColor" points="45,42 59,50 45,58"/></g></svg>`
+      },
+      {
+        id: "mod-05-stacked-modules",
+        index: "05",
+        name: "Stacked Pipeline Modules",
+        pattern: "Layered Ribbon",
+        rationale: "Ba tầng thanh xếp chồng đại diện cho kiến trúc 3 lớp (Dispatcher → Registry → Feature Scripts) với đường cắt âm bản tạo dấu '>' xuyên tâm.",
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none"><g id="top-dispatcher-layer"><path fill="currentColor" d="M 16 20 L 82 20 L 82 34 L 30 34 Z"/></g><g id="middle-registry-layer"><path fill="currentColor" d="M 35 43 L 82 43 L 82 57 L 35 57 L 45.5 50 Z"/></g><g id="bottom-feature-layer"><path fill="currentColor" d="M 30 66 L 82 66 L 82 80 L 16 80 Z"/></g></svg>`
+      },
+      {
+        id: "mod-06-signal-pulse",
+        index: "06",
+        name: "Terminal Signal Pulse",
+        pattern: "Line Accent",
+        rationale: "Khung terminal bo góc mềm chứa dấu '>' kết hợp xung nhịp tự động hóa và điểm neo tín hiệu — hợp chất lập trình, thông báo (`notify`) và keep-awake.",
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none"><g id="terminal-frame"><rect x="14" y="14" width="72" height="72" rx="18" stroke="currentColor" stroke-width="6"/></g><g id="signal-glyph" stroke="currentColor" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"><path d="M 26 39 L 37 50 L 26 61"/><path d="M 43 61 L 50 61 L 56 40 L 63 60 L 68 50 L 72 50"/></g><circle cx="73" cy="50" r="3.6" fill="currentColor"/></svg>`
+      },
+      {
+        id: "mod-07-bastion-key-lock",
+        index: "07",
+        name: "Bastion Key Shield",
+        pattern: "System & Security",
+        rationale: "Khung bát giác vát cạnh mạnh mẽ bao quanh ổ khóa âm bản chứa prompt `>_`, tôn vinh công cụ Win32 (`lock-keyboard`, cô lập cấu hình `%APPDATA%`).",
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none"><g id="chamfered-perimeter"><path stroke="currentColor" stroke-width="6.5" stroke-linejoin="round" d="M 32 14 L 68 14 L 86 32 L 86 68 L 68 86 L 32 86 L 14 68 L 14 32 Z"/></g><g id="bastion-core"><path fill-rule="evenodd" fill="currentColor" d="M 38 42 C 38 34.8 43.4 29 50 29 C 56.6 29 62 34.8 62 42 L 62 45 L 66 45 C 68.2 45 70 46.8 70 49 L 70 67 C 70 69.2 68.2 71 66 71 L 34 71 C 31.8 71 30 69.2 30 67 L 30 49 C 30 46.8 31.8 45 34 45 L 38 45 Z M 43.5 45 L 56.5 45 L 56.5 42 C 56.5 38 53.6 34.8 50 34.8 C 46.4 34.8 43.5 38 43.5 42 Z M 42.5 52.5 L 50.5 58 L 42.5 63.5 L 42.5 60 L 45.5 58 L 42.5 56 Z M 51.5 60.5 L 59.5 60.5 L 59.5 63.5 L 51.5 63.5 Z"/></g></svg>`
+      },
+      {
+        id: "mod-08-isometric-cube-m",
+        index: "08",
+        name: "Axonometric M Cube",
+        pattern: "3D Geometry",
+        rationale: "Khối lập phương đẳng giác chứa dải chữ 'M' nổi khối và điểm đỉnh định hướng — tượng trưng cho gói đóng gói độc lập PyInstaller `--onedir`.",
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none"><g id="cube-shell"><polygon stroke="currentColor" stroke-width="5.5" stroke-linejoin="round" points="50,13 82,31.5 82,68.5 50,87 18,68.5 18,31.5"/></g><g id="isometric-axes" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"><line x1="18" y1="31.5" x2="50" y2="50"/><line x1="82" y1="31.5" x2="50" y2="50"/><line x1="50" y1="50" x2="50" y2="87"/></g><g id="monogram-m-ribbon"><path stroke="currentColor" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M 32 67 L 32 40 L 50 56 L 68 40 L 68 67"/></g><circle cx="50" cy="27" r="4.2" fill="currentColor"/></svg>`
+      }
+    ];
+
+    const LOCKUPS = [
+      {
+        file: "mod-badge-dark.svg",
+        title: "App Icon Squircle (Dark)",
+        theme: "dark-bg",
+        desc: "Dành cho Windows Installer, Desktop shortcut, taskbar và modcli.ico.",
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" width="92" height="92" viewBox="0 0 100 100" fill="none"><defs><linearGradient id="mod-dark-bg" x1="8" y1="8" x2="92" y2="92" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#0F172A"/><stop offset="100%" stop-color="#090D16"/></linearGradient><linearGradient id="mod-cyan-accent" x1="18" y1="22" x2="86" y2="78" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#22D3EE"/><stop offset="100%" stop-color="#34D399"/></linearGradient></defs><rect x="4" y="4" width="92" height="92" rx="22" fill="url(#mod-dark-bg)" stroke="#1E293B" stroke-width="2"/><path d="M 21 30 L 42 50 L 21 70" stroke="url(#mod-cyan-accent)" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="53" y="26" width="11" height="11" rx="2.8" fill="#F8FAFC"/><rect x="68" y="26" width="11" height="11" rx="2.8" stroke="#22D3EE" stroke-width="2.6"/><rect x="53" y="41" width="11" height="11" rx="2.8" stroke="#22D3EE" stroke-width="2.6"/><rect x="68" y="41" width="11" height="11" rx="2.8" fill="#34D399"/><rect x="53" y="63" width="26" height="8.5" rx="4.25" fill="url(#mod-cyan-accent)"/></svg>`
+      },
+      {
+        file: "mod-badge-light.svg",
+        title: "App Icon Squircle (Light)",
+        theme: "light-bg",
+        desc: "Biến thể tương phản cao cho giao diện sáng và tài liệu in ấn.",
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" width="92" height="92" viewBox="0 0 100 100" fill="none"><rect x="4" y="4" width="92" height="92" rx="22" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/><path d="M 21 30 L 42 50 L 21 70" stroke="#0F172A" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="53" y="26" width="11" height="11" rx="2.8" fill="#0F172A"/><rect x="68" y="26" width="11" height="11" rx="2.8" stroke="#0284C7" stroke-width="2.6"/><rect x="53" y="41" width="11" height="11" rx="2.8" stroke="#0284C7" stroke-width="2.6"/><rect x="68" y="41" width="11" height="11" rx="2.8" fill="#059669"/><rect x="53" y="63" width="26" height="8.5" rx="4.25" fill="#0284C7"/></svg>`
+      },
+      {
+        file: "mod-wordmark-dark.svg",
+        title: "Horizontal Wordmark (Dark)",
+        theme: "dark-bg",
+        desc: "Banner đầu trang README (Dark Theme) và GitHub Release Notes.",
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" width="280" height="78" viewBox="0 0 360 100" fill="none"><defs><linearGradient id="wm-dark-accent" x1="16" y1="22" x2="84" y2="78" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#22D3EE"/><stop offset="100%" stop-color="#34D399"/></linearGradient></defs><rect x="4" y="8" width="84" height="84" rx="20" fill="#0F172A" stroke="#1E293B" stroke-width="2"/><path d="M 21 32 L 40 50 L 21 68" stroke="url(#wm-dark-accent)" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="48" y="28" width="10" height="10" rx="2.5" fill="#F8FAFC"/><rect x="61.5" y="28" width="10" height="10" rx="2.5" stroke="#22D3EE" stroke-width="2.4"/><rect x="48" y="41.5" width="10" height="10" rx="2.5" stroke="#22D3EE" stroke-width="2.4"/><rect x="61.5" y="41.5" width="10" height="10" rx="2.5" fill="#34D399"/><rect x="48" y="61" width="23.5" height="7.5" rx="3.75" fill="url(#wm-dark-accent)"/><text x="108" y="57" fill="#F8FAFC" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif" font-size="40" font-weight="700" letter-spacing="-1">mod</text><rect x="200" y="30" width="54" height="28" rx="8" fill="#0F172A" stroke="#22D3EE" stroke-width="1.8"/><text x="227" y="49" text-anchor="middle" fill="#22D3EE" font-family="ui-monospace, Consolas, monospace" font-size="14" font-weight="600" letter-spacing="1.4">CLI</text><text x="109" y="79" fill="#94A3B8" font-family="ui-monospace, Consolas, monospace" font-size="12" letter-spacing="0.6">MODULAR WINDOWS AUTOMATION</text></svg>`
+      },
+      {
+        file: "mod-wordmark-light.svg",
+        title: "Horizontal Wordmark (Light)",
+        theme: "light-bg",
+        desc: "Banner đầu trang README (Light Theme) và tài liệu hướng dẫn.",
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" width="280" height="78" viewBox="0 0 360 100" fill="none"><rect x="4" y="8" width="84" height="84" rx="20" fill="#0F172A"/><path d="M 21 32 L 40 50 L 21 68" stroke="#22D3EE" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="48" y="28" width="10" height="10" rx="2.5" fill="#F8FAFC"/><rect x="61.5" y="28" width="10" height="10" rx="2.5" stroke="#22D3EE" stroke-width="2.4"/><rect x="48" y="41.5" width="10" height="10" rx="2.5" stroke="#22D3EE" stroke-width="2.4"/><rect x="61.5" y="41.5" width="10" height="10" rx="2.5" fill="#34D399"/><rect x="48" y="61" width="23.5" height="7.5" rx="3.75" fill="#34D399"/><text x="108" y="57" fill="#0F172A" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif" font-size="40" font-weight="700" letter-spacing="-1">mod</text><rect x="200" y="30" width="54" height="28" rx="8" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.6"/><text x="227" y="49" text-anchor="middle" fill="#0369A1" font-family="ui-monospace, Consolas, monospace" font-size="14" font-weight="600" letter-spacing="1.4">CLI</text><text x="109" y="79" fill="#475569" font-family="ui-monospace, Consolas, monospace" font-size="12" letter-spacing="0.6">MODULAR WINDOWS AUTOMATION</text></svg>`
+      }
+    ];
+
+    let activeInk = "#22d3ee";
+
+    function showToast(message) {
+      const toast = document.getElementById("toast");
+      toast.textContent = message;
+      toast.classList.add("visible");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => toast.classList.remove("visible"), 2200);
+    }
+
+    function resolveSvgColor(svgMarkup) {
+      return svgMarkup.replace(/currentColor/g, activeInk);
+    }
+
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function exportPng1024(svgMarkup, filenameBase) {
+      const coloredSvg = resolveSvgColor(svgMarkup);
+      const img = new Image();
+      const svgBlob = new Blob([coloredSvg], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(svgBlob);
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 1024;
+        canvas.height = 1024;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, 1024, 1024);
+        URL.revokeObjectURL(url);
+        canvas.toBlob((pngBlob) => {
+          triggerDownload(pngBlob, `${filenameBase}-1024.png`);
+          showToast(`Exported ${filenameBase}-1024.png`);
+        }, "image/png");
+      };
+      img.src = url;
+    }
+
+    function renderGrid() {
+      const grid = document.getElementById("variantsGrid");
+      grid.innerHTML = "";
+
+      VARIANTS.forEach((v) => {
+        const card = document.createElement("article");
+        card.className = "card";
+
+        const scaledSvgs = [16, 24, 48, 84].map((px) => {
+          const sized = v.svg.replace("<svg ", `<svg width="${px}" height="${px}" `);
+          return `<div class="scale-item">${sized}<span>${px}px</span></div>`;
+        }).join("");
+
+        const primarySvg = v.svg.replace("<svg ", '<svg class="primary-svg" ');
+
+        card.innerHTML = `
+          <div class="stage">
+            <span class="stage-index">#${v.index}</span>
+            <span class="stage-pattern-tag">${v.pattern}</span>
+            <div class="logo-mark">${primarySvg}</div>
+            <div class="scale-strip">${scaledSvgs}</div>
+          </div>
+          <div class="card-body">
+            <h2 class="card-title">${v.name}</h2>
+            <p class="card-rationale">${v.rationale}</p>
+            <div class="card-actions">
+              <button class="action-btn" data-copy="${v.id}">Copy SVG</button>
+              <button class="action-btn" data-dl-svg="${v.id}">SVG</button>
+              <button class="action-btn" data-dl-png="${v.id}">PNG 1024px</button>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      const lockups = document.getElementById("lockupsGrid");
+      lockups.innerHTML = LOCKUPS.map((l) => `
+        <article class="lockup-card">
+          <div class="lockup-stage ${l.theme}">${l.svg}</div>
+          <div>
+            <h3 class="card-title">${l.title}</h3>
+            <p class="card-rationale" style="margin-top:0.3rem">${l.desc}</p>
+          </div>
+          <div class="card-actions">
+            <a class="action-btn" href="./${l.file}" download="${l.file}">Tải ${l.file}</a>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    document.addEventListener("click", (e) => {
+      const surfaceBtn = e.target.closest("[data-surface-btn]");
+      if (surfaceBtn) {
+        const mode = surfaceBtn.dataset.surfaceBtn;
+        document.body.setAttribute("data-surface", mode);
+        document.querySelectorAll("[data-surface-btn]").forEach((b) => b.classList.toggle("active", b === surfaceBtn));
+        if (["editorial", "swiss", "clinical"].includes(mode) && activeInk.toLowerCase() === "#f8fafc") {
+          setInk("#0f172a");
+        } else if (["void", "frosted", "led"].includes(mode) && activeInk.toLowerCase() === "#0f172a") {
+          setInk("#22d3ee");
+        }
+        return;
+      }
+
+      const swatch = e.target.closest("[data-ink]");
+      if (swatch) {
+        setInk(swatch.dataset.ink);
+        return;
+      }
+
+      const copyBtn = e.target.closest("[data-copy]");
+      if (copyBtn) {
+        const variant = VARIANTS.find((v) => v.id === copyBtn.dataset.copy);
+        navigator.clipboard.writeText(resolveSvgColor(variant.svg));
+        showToast(`Copied ${variant.id}.svg`);
+        return;
+      }
+
+      const dlSvgBtn = e.target.closest("[data-dl-svg]");
+      if (dlSvgBtn) {
+        const variant = VARIANTS.find((v) => v.id === dlSvgBtn.dataset.dlSvg);
+        const blob = new Blob([resolveSvgColor(variant.svg)], { type: "image/svg+xml;charset=utf-8" });
+        triggerDownload(blob, `${variant.id}.svg`);
+        showToast(`Downloaded ${variant.id}.svg`);
+        return;
+      }
+
+      const dlPngBtn = e.target.closest("[data-dl-png]");
+      if (dlPngBtn) {
+        const variant = VARIANTS.find((v) => v.id === dlPngBtn.dataset.dlPng);
+        exportPng1024(variant.svg, variant.id);
+      }
+    });
+
+    function setInk(hex) {
+      activeInk = hex;
+      document.documentElement.style.setProperty("--ink-color", hex);
+      document.getElementById("inkPicker").value = hex;
+      document.querySelectorAll("[data-ink]").forEach((s) => {
+        s.classList.toggle("active", s.dataset.ink.toLowerCase() === hex.toLowerCase());
+      });
+    }
+
+    document.getElementById("inkPicker").addEventListener("input", (e) => setInk(e.target.value));
+    document.getElementById("toggleScales").addEventListener("click", (e) => {
+      document.body.classList.toggle("show-scales");
+      e.target.classList.toggle("active");
+    });
+
+    renderGrid();
+  </script>
+</body>
+</html>

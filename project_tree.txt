@@ -26,6 +26,22 @@ Tree view of: D:\D-Documents\TOOLs\mod
 ├── docs
 │   ├── add-sound-notifier.md
 │   ├── autocomplete.md
+│   ├── branding
+│   │   └── logos
+│   │       ├── mod-01-modular-prompt.svg
+│   │       ├── mod-02-dispatcher-hub.svg
+│   │       ├── mod-03-chevron-m-monogram.svg
+│   │       ├── mod-04-orbital-command-matrix.svg
+│   │       ├── mod-05-stacked-modules.svg
+│   │       ├── mod-06-signal-pulse.svg
+│   │       ├── mod-07-bastion-key-lock.svg
+│   │       ├── mod-08-isometric-cube-m.svg
+│   │       ├── mod-app-icon-512.png
+│   │       ├── mod-badge-dark.svg
+│   │       ├── mod-badge-light.svg
+│   │       ├── mod-wordmark-dark.svg
+│   │       ├── mod-wordmark-light.svg
+│   │       └── showcase.html
 │   ├── diagrams
 │   │   └── system-architecture.html
 │   └── info-flag-guide.md

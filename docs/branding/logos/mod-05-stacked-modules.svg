@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" role="img" aria-labelledby="mod05-title">
+  <title id="mod05-title">Mod CLI - Stacked Pipeline Modules</title>
+  <g id="top-dispatcher-layer">
+    <path fill="currentColor" d="M 16 20 L 82 20 L 82 34 L 30 34 Z"/>
+  </g>
+  <g id="middle-registry-layer">
+    <path fill="currentColor" d="M 35 43 L 82 43 L 82 57 L 35 57 L 45.5 50 Z"/>
+  </g>
+  <g id="bottom-feature-layer">
+    <path fill="currentColor" d="M 30 66 L 82 66 L 82 80 L 16 80 Z"/>
+  </g>
+</svg>

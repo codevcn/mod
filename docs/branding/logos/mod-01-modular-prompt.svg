@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" role="img" aria-labelledby="mod01-title">
+  <title id="mod01-title">Mod CLI - Modular Grid Prompt</title>
+  <g id="prompt-chevron">
+    <path d="M 19 26 L 44 50 L 19 74" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="module-grid">
+    <rect x="56" y="22" width="12.5" height="12.5" rx="3" fill="currentColor"/>
+    <rect x="73.5" y="22" width="12.5" height="12.5" rx="3" stroke="currentColor" stroke-width="3"/>
+    <rect x="56" y="39.5" width="12.5" height="12.5" rx="3" stroke="currentColor" stroke-width="3"/>
+    <rect x="73.5" y="39.5" width="12.5" height="12.5" rx="3" fill="currentColor"/>
+  </g>
+  <g id="command-bar">
+    <rect x="56" y="64" width="30" height="10" rx="5" fill="currentColor"/>
+  </g>
+</svg>
