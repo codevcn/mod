@@ -25,7 +25,7 @@ if hasattr(sys.stderr, "reconfigure"):
 
 # Thêm project root vào sys.path để import configs
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from configs.build_profile import PACKAGED_EXCLUDED_GIT_ACTIONS, is_packaged_mode
+from configs.build_profile import PACKAGED_EXCLUDED_GIT_ACTIONS, is_packaged_mode, is_type_allowed_in_profile
 from configs.paths import CONTENTS_FOLDER
 
 # Mã màu ANSI
@@ -63,6 +63,8 @@ def seek_features(keyword: str) -> None:
 
     for t in types:
         t_name = t.get("name", "")
+        if not is_type_allowed_in_profile(t_name):
+            continue
         t_desc = t.get("description", "")
         actions = t.get("actions", [])
         if is_packaged_mode():

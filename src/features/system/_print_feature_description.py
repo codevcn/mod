@@ -14,7 +14,12 @@ if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from configs.build_profile import filter_actions_for_profile, is_action_allowed_in_profile, is_packaged_mode
+from configs.build_profile import (
+    filter_actions_for_profile,
+    is_action_allowed_in_profile,
+    is_packaged_mode,
+    is_type_allowed_in_profile,
+)
 from configs.paths import CONTENTS_FOLDER, SRC_FOLDER, PROJECT_ROOT
 from utils.errors import (
     InvalidActionError,
@@ -139,6 +144,8 @@ def render_global_overview(data: dict):
     print(f"{YELLOW}Danh sách nhóm lệnh (Types):{RESET}")
     for t in types:
         t_name = t.get("name", "")
+        if not is_type_allowed_in_profile(t_name):
+            continue
         t_desc = t.get("description", "")
         print(f"  {GREEN_BOLD}{t_name:<10}{RESET} : {WHITE}{t_desc}{RESET}")
     print()
@@ -263,6 +270,9 @@ def print_feature_description(cmd_type: str | None, action: str | None):
             cmd_type = TYPE_ALIASES[cmd_type_norm]
         else:
             cmd_type = cmd_type_norm
+
+        if cmd_type and not is_type_allowed_in_profile(cmd_type):
+            handle_cli_error(InvalidTypeError(cmd_type_norm or cmd_type))
 
         if action:
             action_norm = action.lower()

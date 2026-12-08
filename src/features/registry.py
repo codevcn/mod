@@ -112,6 +112,18 @@ def _load_notify_cli() -> Callable:
     from features.notify import notify_cli
     return notify_cli.main
 
+def _load_package_cmd() -> Callable:
+    from features.release import package_cmd
+    return package_cmd.main
+
+def _load_production_cmd() -> Callable:
+    from features.release import production_cmd
+    return production_cmd.main
+
+def _load_publish_cmd() -> Callable:
+    from features.release import publish_cmd
+    return publish_cmd.main
+
 def _load_open_file() -> Callable:
     from features import open_file
     return open_file.main
@@ -253,12 +265,15 @@ FEATURE_LOADERS: dict[str, Callable[[], Callable]] = {
     "notify_cli": _load_notify_cli,
     "open_file": _load_open_file,
     "open_main_ws": _load_open_main_ws,
+    "package_cmd": _load_package_cmd,
     "print_cURL": _load_print_cURL,
     "print_folder_tree": _load_print_folder_tree,
     "print_os_info": _load_print_os_info,
     "print_paths": _load_print_paths,
     "print_pc_power": _load_print_pc_power,
     "print_useful_commands": _load_print_useful_commands,
+    "production_cmd": _load_production_cmd,
+    "publish_cmd": _load_publish_cmd,
     "rename_files": _load_rename_files,
     "seek_features": _load_seek_features,
     "send_toast": _load_send_toast,

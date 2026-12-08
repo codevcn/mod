@@ -18,7 +18,7 @@ class Colors:
 VALID_TYPES = [
     "open", "code", "run", "print", "git", "gdrive", "gist",
     "py", "edit", "file", "folder", "tunnel", "proxy", "mcp", "skill", "toast", "compress", "notify", "dev", "aroidkeep", "keep", "lock-keyboard", "find", "paths", "path", "setup-config",
-    "seek", "list", "ls", "doctor"
+    "seek", "list", "ls", "doctor", "package", "publish", "production"
 ]
 
 
@@ -33,7 +33,10 @@ class ModCLIError(Exception):
 
 class InvalidTypeError(ModCLIError):
     def __init__(self, type_name: str):
-        types_str = ", ".join(f"`{t}`" for t in VALID_TYPES)
+        from configs.build_profile import is_type_allowed_in_profile
+
+        allowed_types = [t for t in VALID_TYPES if is_type_allowed_in_profile(t)]
+        types_str = ", ".join(f"`{t}`" for t in allowed_types)
         super().__init__(
             title=f"Sai nhóm lệnh (type): '{type_name}'",
             reason=f"Nhóm lệnh '{type_name}' không tồn tại trong hệ thống Mod CLI.",

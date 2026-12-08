@@ -17,10 +17,40 @@ for item in sorted((SRC_DIR / "contents").iterdir()):
     if item.is_file():
         datas.append((str(item), "src/contents"))
 
-# 2. Tài liệu tham chiếu raw_file trong app_features.yml
-gist_readme = SRC_DIR / "features" / "gist" / "README.md"
-if gist_readme.is_file():
-    datas.append((str(gist_readme), "src/features/gist"))
+# 2. Tài liệu tham chiếu raw_file trong app_features.yml (tự động phát hiện khi thêm/sửa/xóa)
+_seen_datas = set()
+_app_features_yml = SRC_DIR / "contents" / "app_features.yml"
+_found_raw_files = False
+if _app_features_yml.is_file():
+    try:
+        import yaml
+
+        _catalog = yaml.safe_load(_app_features_yml.read_text(encoding="utf-8", errors="replace")) or {}
+        for _t in _catalog.get("mod_tool", {}).get("types", []) or []:
+            if not isinstance(_t, dict):
+                continue
+            for _a in _t.get("actions", []) or []:
+                if not isinstance(_a, dict):
+                    continue
+                _raw_rel = str(_a.get("raw_file") or "").strip()
+                if not _raw_rel:
+                    continue
+                _candidate = (SRC_DIR / _raw_rel).resolve()
+                if _candidate.is_file():
+                    _found_raw_files = True
+                    _rel_parent = _candidate.parent.relative_to(SRC_DIR.resolve())
+                    _dest_dir = "src" if str(_rel_parent) == "." else f"src/{_rel_parent.as_posix()}"
+                    _entry = (str(_candidate), _dest_dir)
+                    if _entry not in _seen_datas:
+                        _seen_datas.add(_entry)
+                        datas.append(_entry)
+    except Exception:
+        _found_raw_files = False
+
+if not _found_raw_files:
+    gist_readme = SRC_DIR / "features" / "gist" / "README.md"
+    if gist_readme.is_file():
+        datas.append((str(gist_readme), "src/features/gist"))
 
 # 3. Tài liệu & launcher đi kèm feature cụ thể
 auth_guide = SRC_DIR / "features" / "sync_to_gdrive" / "AUTH_GUIDE.txt"

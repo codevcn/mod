@@ -14,6 +14,14 @@ import os
 
 from configs.app_paths import is_frozen
 
+PACKAGED_EXCLUDED_TYPES: frozenset[str] = frozenset(
+    {
+        "package",
+        "publish",
+        "production",
+    }
+)
+
 PACKAGED_EXCLUDED_GIT_ACTIONS: frozenset[str] = frozenset(
     {
         "commit",
@@ -36,10 +44,20 @@ def is_packaged_mode() -> bool:
     return is_frozen()
 
 
+def is_type_allowed_in_profile(cmd_type: str) -> bool:
+    """Kiểm tra nhóm lệnh (type) có được kích hoạt ở profile hiện tại không."""
+    if not is_packaged_mode():
+        return True
+    return (cmd_type or "").strip().lower() not in PACKAGED_EXCLUDED_TYPES
+
+
 def filter_actions_for_profile(cmd_type: str, actions: list[str]) -> list[str]:
     """Lọc danh sách action của một type theo profile hiện hành."""
     if not is_packaged_mode():
         return list(actions)
+
+    if not is_type_allowed_in_profile(cmd_type):
+        return []
 
     if cmd_type == "git":
         return [a for a in actions if a not in PACKAGED_EXCLUDED_GIT_ACTIONS]
@@ -50,6 +68,9 @@ def is_action_allowed_in_profile(cmd_type: str, action: str | None) -> bool:
     """Kiểm tra cặp (cmd_type, action) có được kích hoạt ở profile hiện tại không."""
     if not is_packaged_mode():
         return True
+
+    if not is_type_allowed_in_profile(cmd_type):
+        return False
 
     if cmd_type == "compress" and action is None:
         return False

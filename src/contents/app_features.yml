@@ -872,10 +872,43 @@ mod_tool:
       actions:
         - id: "ACTION 74"
           title: "Cấu Hình Đường Dẫn & Secrets (Setup Config)"
-          command: "mod setup-config [show|set|unset|reset|edit|path|secrets|wizard]"
+          command: "mod setup-config [show|set <key> <value> [--mkdir|--create|-m|-c]|unset|reset|edit|path|secrets|wizard]"
           summary: "Quản lý toàn bộ đường dẫn cá nhân và API secrets của Mod CLI trong `%APPDATA%\\ModCLI\\setup-config.json` và `.env`."
-          details: "Chạy không tham số sẽ mở trình wizard tương tác thiết lập từng nhóm (cơ bản cho end user, tùy chọn Developer/AI Agent và API tokens `.env`). Hỗ trợ subcommand `show [-k kw]` xem cấu hình hiện hành, `set <key> <value>` đặt nhanh 1 đường dẫn, `unset <key>` xóa tùy chỉnh, `reset [-y]` về mặc định sạch, `edit` mở JSON bằng Notepad, `path` xem vị trí tệp và `secrets` cấu hình token Gist/Telegram."
+          details: "Chạy không tham số sẽ mở trình wizard tương tác thiết lập từng nhóm (cơ bản cho end user, tùy chọn Developer/AI Agent và API tokens `.env`). Hỗ trợ subcommand `show [-k kw]` xem cấu hình hiện hành, `set <key> <value> [--mkdir|--create|-m|-c]` đặt nhanh đường dẫn (và tự động tạo thư mục đích hoặc thư mục cha với khóa tệp nếu chưa tồn tại), `unset <key>` xóa tùy chỉnh, `reset [-y]` về mặc định sạch, `edit` mở JSON bằng Notepad, `path` xem vị trí tệp và `secrets` cấu hình token Gist/Telegram."
           conditions: "Không có điều kiện đặc biệt."
+
+    - name: "package"
+      description: "Đóng gói bản Production hoàn chỉnh [Dev Mode]"
+      actions:
+        - id: "ACTION 75"
+          title: "Đóng gói Mod CLI cho Production (Package)"
+          command: "mod package [--skip-tests] [--portable-only] [-y|--yes]"
+          summary: "Kiểm tra chất lượng, audit spec/dependencies, build PyInstaller `--onedir` + Inno Setup `.exe` + Portable `.zip` + `SHA256SUMS.txt` và chạy smoke test trên `mod.exe`."
+          details: "Chỉ chạy trong Dev Mode (từ mã nguồn gốc). Trước khi thực thi sẽ preflight PyInstaller, `ISCC.exe` (trừ khi `--portable-only`) và quét AST các import trong `src/` đối chiếu `packaging/modcli.spec` & `requirements.txt`, sau đó hiển thị bảng kế hoạch và hỏi xác nhận 1 lần (`[y/N]`, hoặc bỏ qua bằng `-y/--yes`). Quy trình gồm: `compileall`, `unittest`, `doctor`, build `.ico`/Inno Setup/Portable và kiểm thử `dist\\ModCLI\\mod.exe` trong thư mục `MOD_DATA_DIR` cô lập tạm."
+          flags: "--skip-tests, --portable-only, -y, --yes"
+          conditions: "Yêu cầu chạy ở Dev Mode, đã cài PyInstaller và Inno Setup 6 (nếu không dùng `--portable-only`)."
+
+    - name: "publish"
+      description: "Commit, gắn tag SemVer & phát hành GitHub Release [Dev Mode]"
+      actions:
+        - id: "ACTION 76"
+          title: "Xuất bản Git Commit, Tag SemVer & GitHub Release (Publish)"
+          command: "mod publish [--bump patch|minor|major|none | --version X.Y.Z] [-m \"...\"] [--no-assets] [--notes-file <path>] [-y|--yes]"
+          summary: "Kiểm tra Git/GitHub CLI, chọn SemVer, xác minh artifact khớp phiên bản, commit/push (tự bỏ qua commit nếu sạch), gắn tag `vX.Y.Z` và tạo GitHub Release."
+          details: "Chỉ chạy trong Dev Mode. Kiểm tra trước trạng thái `git`, remote `origin`, `gh auth status`, phát hiện trùng tag `vX.Y.Z` và đối chiếu 3 artifact (`ModCLI-Setup-vX.Y.Z.exe`, `ModCLI-Portable-vX.Y.Z-win64.zip`, `SHA256SUMS.txt`) trừ khi truyền `--no-assets`. Nếu bump phiên bản mà chưa build artifact tương ứng, lệnh sẽ chặn và gợi ý dùng `mod production`. Hỏi xác nhận 1 lần trước khi thao tác Git/GitHub và tự sinh Release Notes nhóm theo Conventional Commits."
+          flags: "--bump, --version, -m, --message, --no-assets, --notes-file, -y, --yes"
+          conditions: "Yêu cầu chạy ở Dev Mode, đã cài `git` và `gh` (đã đăng nhập `gh auth login`)."
+
+    - name: "production"
+      description: "Chạy trọn gói Đóng gói & Xuất bản Production tuần tự [Dev Mode]"
+      actions:
+        - id: "ACTION 77"
+          title: "Tự động hóa Production End-to-End (Package -> Publish)"
+          command: "mod production [--bump patch|minor|major|none | --version X.Y.Z] [-m \"...\"] [--skip-tests] [--notes-file <path>] [-y|--yes]"
+          summary: "Chạy tuần tự `package` rồi `publish` với DUY NHẤT 1 lần hỏi xác nhận ở đầu quy trình và tự rollback phiên bản nếu bước đóng gói lỗi."
+          details: "Chỉ chạy trong Dev Mode. Hợp nhất kiểm tra preflight cho cả `package` (PyInstaller, Inno Setup, AST import audit) lẫn `publish` (`git`, `origin`, `gh auth`, kiểm tra trùng tag) trước khi sửa file. Thu thập lựa chọn SemVer và commit message (nếu chưa truyền cờ), hiển thị tóm tắt toàn trình và chỉ hỏi xác nhận ĐÚNG 1 LẦN. Sau khi đồng bộ phiên bản (`version.py`, `modcli.iss`, `showcase.html`, `README.md`), lệnh chạy đóng gói + smoke test (tự rollback các tệp version nếu build fail) rồi xuất bản GitHub Release ngay."
+          flags: "--bump, --version, -m, --message, --skip-tests, --notes-file, -y, --yes"
+          conditions: "Yêu cầu chạy ở Dev Mode với đầy đủ PyInstaller, Inno Setup 6, `git` và `gh`."
 
 config:
 

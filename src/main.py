@@ -72,6 +72,9 @@ MOD_TYPE_KEEP = "keep"
 MOD_TYPE_LOCK_KEYBOARD = "lock-keyboard"
 MOD_TYPE_FIND = "find"
 MOD_TYPE_DOCTOR = "doctor"
+MOD_TYPE_PACKAGE = "package"
+MOD_TYPE_PUBLISH = "publish"
+MOD_TYPE_PRODUCTION = "production"
 MOD_TYPE_SEEK = "seek"
 MOD_TYPE_LIST = "list"
 MOD_TYPE_LS = "ls"
@@ -637,6 +640,18 @@ def cmd_doctor(args: list[str]):
     sys.exit(run_feature("doctor", args))
 
 
+def cmd_package(args: list[str]):
+    sys.exit(run_feature("package_cmd", args))
+
+
+def cmd_publish(args: list[str]):
+    sys.exit(run_feature("publish_cmd", args))
+
+
+def cmd_production(args: list[str]):
+    sys.exit(run_feature("production_cmd", args))
+
+
 def cmd_toast(title, remaining_args):
     args = [title, *remaining_args] if title is not None else list(remaining_args)
     sys.exit(run_feature("send_toast", args))
@@ -822,6 +837,18 @@ def dispatch_command(
         cmd_find(action_included, remaining_args)
     elif type_included == MOD_TYPE_DOCTOR:
         cmd_doctor(feature_args[1:])
+    elif type_included == MOD_TYPE_PACKAGE:
+        if is_packaged_mode():
+            raise InvalidTypeError(type_included)
+        cmd_package(feature_args[1:])
+    elif type_included == MOD_TYPE_PUBLISH:
+        if is_packaged_mode():
+            raise InvalidTypeError(type_included)
+        cmd_publish(feature_args[1:])
+    elif type_included == MOD_TYPE_PRODUCTION:
+        if is_packaged_mode():
+            raise InvalidTypeError(type_included)
+        cmd_production(feature_args[1:])
     elif type_included == MOD_TYPE_TOAST:
         cmd_toast(action_included, remaining_args)
     elif type_included == MOD_TYPE_NOTIFY:

@@ -46,6 +46,9 @@ setup-config      :interactive wizard & CLI manager for user paths (setup-config
 seek              :to search types and actions by keyword with meanings.
 list, ls          :to list all available types and actions (names only, supports -k/--key).
 doctor            :to run environment, dependencies, .env, paths, and registry sync diagnostics.
+package           :to run the production packaging pipeline (tests, PyInstaller, Inno Setup, smoke test) [Dev Mode].
+publish           :to commit/push, tag SemVer and publish a GitHub Release via gh CLI [Dev Mode].
+production        :to run 'package' and 'publish' sequentially with a single confirmation [Dev Mode].
 
 
 # Available actions:
@@ -392,9 +395,10 @@ doctor            :to run environment, dependencies, .env, paths, and registry s
 ## setup-config:
    [show|set|unset|reset|edit|path|secrets|wizard]
                   :manage user paths in `%APPDATA%\\ModCLI\\setup-config.json` and API tokens in `.env` (defaults to interactive wizard).
+                  :`set <key> "<val>" [--mkdir|--create|-m|-c]` auto-creates the target directory (or parent dir for file keys) if missing.
                   // Example: mod setup-config
                   // Example: mod setup-config show -k skill
-                  // Example: mod setup-config set skills_dir "D:/SKILLs"
+                  // Example: mod setup-config set skills_dir "D:/SKILLs" --mkdir
                   // Example: mod setup-config secrets
 
 ## seek:
@@ -415,6 +419,27 @@ doctor            :to run environment, dependencies, .env, paths, and registry s
                   // Example: mod doctor
                   // Example: mod doctor --verbose
                   // Example: mod doctor --strict
+
+## package:
+   [--skip-tests] [--portable-only] [-y, --yes]
+                  :[Dev Mode] run quality gates, PyInstaller --onedir, Inno Setup installer, Portable zip, SHA256SUMS, and isolated frozen smoke test. Prompts once before executing.
+                  // Example: mod package
+                  // Example: mod package --portable-only
+                  // Example: mod package --skip-tests -y
+
+## publish:
+   [--bump patch|minor|major|none | --version X.Y.Z] [-m, --message "..."] [--no-assets] [--notes-file <path>] [-y, --yes]
+                  :[Dev Mode] bump SemVer (optional), commit & push if dirty, create annotated tag `vX.Y.Z`, and publish GitHub Release with verified artifacts. Prompts once before executing.
+                  // Example: mod publish
+                  // Example: mod publish --no-assets --bump patch
+                  // Example: mod publish -m "chore(release): publish v1.1.0"
+
+## production:
+   [--bump patch|minor|major|none | --version X.Y.Z] [-m, --message "..."] [--skip-tests] [--notes-file <path>] [-y, --yes]
+                  :[Dev Mode] run end-to-end production release (`package` -> `publish`) sequentially with a single combined confirmation prompt and automatic version rollback if packaging fails.
+                  // Example: mod production
+                  // Example: mod production --bump minor -m "feat(release): add automated release commands"
+                  // Example: mod production --version 1.2.0 -y
 
 
 # Example:

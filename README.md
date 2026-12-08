@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/codevcn/mod/releases/latest">
-    <img src="https://img.shields.io/badge/release-v1.0.2-0f172a?style=flat-square&logo=github" alt="Release v1.0.2">
+    <img src="https://img.shields.io/badge/release-v1.1.1-0f172a?style=flat-square&logo=github" alt="Release v1.1.1">
   </a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20(x64)-0078D6?style=flat-square&logo=windows" alt="Windows x64">
   <img src="https://img.shields.io/badge/python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12+">
@@ -28,7 +28,7 @@
 
 ## Tính Năng Nổi Bật
 
-- **Đóng gói độc lập cho người dùng cuối (Standalone Windows Installer):** Phát hành dưới dạng PyInstaller `--onedir` (`mod.exe` + worker nền `modw.exe`) kèm bộ cài Inno Setup (`ModCLI-Setup-v1.0.2.exe`) — chạy ngay không cần cài sẵn Python.
+- **Đóng gói độc lập cho người dùng cuối (Standalone Windows Installer):** Phát hành dưới dạng PyInstaller `--onedir` (`mod.exe` + worker nền `modw.exe`) kèm bộ cài Inno Setup (`ModCLI-Setup-v1.1.1.exe`) — chạy ngay không cần cài sẵn Python.
 - **Cô lập cấu hình 2 tầng (Zero Hardcoded Paths):** Toàn bộ tài nguyên chỉ đọc nằm trong gói cài đặt, còn cấu hình người dùng (`setup-config.json`, `.env`, `.mod_history`, alias, note) lưu tách biệt trong `%APPDATA%\ModCLI` và quản lý qua `mod setup-config`.
 - **Điều phối In-Process & REPL thông minh:** Hơn 50 entrypoint tính năng đăng ký tĩnh trong `features/registry.py`, chạy trực tiếp trong tiến trình với Tab Autocomplete đa tầng và lịch sử phím `↑`/`↓`.
 - **Quản lý AI Skills & MCP Servers:** Cài đặt và bật/tắt tự động gọi cho `.agents/skills` theo project hoặc Global AI Agent (`Antigravity`, `OpenAI Codex`, `Claude Code`), quản lý file cấu hình MCP.
@@ -84,7 +84,7 @@
 
 ### Cách 1: Cài đặt cho người dùng cuối (Khuyến nghị)
 
-1. Tải về **`ModCLI-Setup-v1.0.2.exe`** (hoặc bản giải nén tay **`ModCLI-Portable-v1.0.2-win64.zip`**) từ [GitHub Releases](https://github.com/codevcn/mod/releases/latest).
+1. Tải về **`ModCLI-Setup-v1.1.1.exe`** (hoặc bản giải nén tay **`ModCLI-Portable-v1.1.1-win64.zip`**) từ [GitHub Releases](https://github.com/codevcn/mod/releases/latest).
 2. Chạy trình cài đặt:
    - Mặc định cài cho người dùng hiện tại tại `%LOCALAPPDATA%\Programs\ModCLI` (không yêu cầu quyền Admin), hoặc chọn cài cho mọi người dùng nếu chạy với quyền nâng cao.
    - Tích tùy chọn **Add Mod CLI install folder to PATH** (bật sẵn) để gọi lệnh `mod` ở mọi thư mục; tùy chọn thêm shortcut Desktop `unlock.bat` nếu dùng tính năng khóa bàn phím.
@@ -96,7 +96,7 @@
    ```
    Ví dụ kết quả mong đợi khi chạy `mod --version`:
    ```text
-   Mod CLI (mod) v1.0.2 - A modular automation and developer productivity CLI tool.
+   Mod CLI (mod) v1.1.1 - A modular automation and developer productivity CLI tool.
    ```
 
 ### Cách 2: Thiết lập phát triển từ mã nguồn (Dev Mode)
@@ -132,7 +132,6 @@
 mod/
 ├── mod.cmd                          # Wrapper Dev Mode gọi `py src\main.py %*`
 ├── compress.cmd                     # Shortcut nén project (Dev Mode)
-├── print_project_tree.py            # Sinh project_tree.txt (tự loại trừ build/, dist/)
 ├── requirements.txt                 # Dependencies runtime chính thức
 ├── packaging/                       # Hệ thống đóng gói & nhận diện bộ cài đặt
 │   ├── assets/modcli.ico            # Biểu tượng chính thức (Modular Grid Prompt)
@@ -153,7 +152,7 @@ mod/
 │   │   ├── setup_config.py          # Schema & resolver cho setup-config.json
 │   │   ├── build_profile.py         # Tách hành vi Dev Mode vs Packaged Mode
 │   │   ├── paths.py                 # Xuất hằng số đường dẫn cho toàn bộ feature
-│   │   └── version.py               # Single Source of Truth cho phiên bản (`1.0.2`)
+│   │   └── version.py               # Single Source of Truth cho phiên bản (`1.1.1`)
 │   ├── contents/                    # Dữ liệu Read-Only (help.txt, app_features.yml, note.txt...)
 │   ├── utils/
 │   │   ├── inprocess.py             # Chạy feature in-process & làm mới path bindings
@@ -212,7 +211,7 @@ File được tự động khởi tạo sạch khi chạy lần đầu (không c
 ```powershell
 mod setup-config                                # Mở Wizard thiết lập từng bước
 mod setup-config show [-k <keyword>]            # Xem tất cả khóa, nguồn ([USER] / [MẶC ĐỊNH] / [SUY DIỄN])
-mod setup-config set skills_dir "D:/AI/SKILLs"  # Đặt 1 khóa bất kỳ (chấp nhận key JSON hoặc tên biến LEGACY)
+mod setup-config set skills_dir "D:/AI/SKILLs" [--mkdir|--create] # Đặt khóa (thêm --mkdir/--create/-m/-c để tự tạo thư mục nếu thiếu)
 mod setup-config unset skills_dir               # Xóa tùy chỉnh về mặc định
 mod setup-config reset [-y]                     # Khôi phục cấu hình mặc định sạch
 mod setup-config secrets                        # Hướng dẫn tạo/nạp %APPDATA%\ModCLI\.env
@@ -267,12 +266,21 @@ Gõ `mod` không kèm tham số để mở REPL: hỗ trợ bắt phím thời g
 | `notify`, `toast` | Gửi thông báo `ntfy` (mặc định), `telegram`, Windows `toast` kèm âm thanh `.mp3`/`.wav` |
 | `lock-keyboard`, `keep`, `run` | Khóa/mở khóa bàn phím Windows (`lock`, `unlock`, `toggle`, `status`, `launchers`), giữ sáng màn hình (`keep`), tạo mã QR (`run gen-qr`), giữ server không ngủ (`run keep-awake`), đếm dòng `.srt`, mở UniKey |
 | `dev`, `aroidkeep`, `tunnel`, `proxy`, `py`, `print` | Điều khiển Android qua ADB & `scrcpy`, mở Cloudflare Quick Tunnel (`tunnel`), kiểm tra proxy (`proxy test`), tạo venv Python (`py env`), in cURL/OS/Power/Note |
+| `package`, `publish`, `production` | **[Dev Mode]** Tự động hóa quy trình đóng gói (`package`), gắn tag SemVer & tạo GitHub Release (`publish`), hoặc chạy tuần tự cả 2 chỉ với 1 lần xác nhận (`production`) |
 
 ---
 
 ## Đóng Gói & Phát Hành Production
 
-Tất cả công cụ build nằm trong [`packaging/`](./packaging) và xuất sản phẩm ra thư mục `dist/` (đã được ignore khỏi Git):
+Với môi trường phát triển (**Dev Mode**), bạn có thể dùng trực tiếp 3 lệnh tự động hóa tích hợp sẵn (tự động ẩn trong bản đóng gói người dùng cuối):
+
+| Lệnh Mod CLI | Mô tả tác vụ |
+| :--- | :--- |
+| `mod package [--skip-tests] [--portable-only] [-y]` | Chạy preflight + audit AST import vs `modcli.spec`/`requirements.txt`, Quality Gates (`compileall`, `unittest`, `doctor`), build PyInstaller `--onedir` + Inno Setup `.exe` + Portable `.zip` + `SHA256SUMS.txt` và smoke test trên `dist\ModCLI\mod.exe` |
+| `mod publish [--bump patch\|minor\|major\|none \| --version X.Y.Z] [-m "..."] [--no-assets] [-y]` | Xác minh artifact khớp `vX.Y.Z`, tự commit/push (bỏ qua commit nếu working tree sạch), tạo annotated tag & phát hành GitHub Release kèm Release Notes nhóm theo Conventional Commits |
+| `mod production [--bump patch\|minor\|major\|none \| --version X.Y.Z] [-m "..."] [--skip-tests] [-y]` | Chạy tuần tự `package` -> `publish` với **đúng 1 lần hỏi xác nhận** ở đầu quy trình và tự rollback phiên bản nếu bước đóng gói gặp lỗi |
+
+Ngoài ra, các script cấp thấp nằm trong [`packaging/`](./packaging) vẫn có thể gọi thủ công và xuất sản phẩm ra `dist/` (đã được ignore khỏi Git):
 
 | Lệnh PowerShell | Mô tả tác vụ |
 | :--- | :--- |
@@ -301,6 +309,7 @@ $env:MOD_PACKAGED_MODE = "1"; python src/main.py doctor; Remove-Item Env:MOD_PAC
 | `tests/test_inprocess_and_profile.py` | Điều phối in-process, toàn bộ 53 loaders trong `FEATURE_LOADERS`, lọc/chặn lệnh ở Packaged Mode và worker đóng gói |
 | `tests/test_lock_keyboard.py` | Mock Win32 Mutex/Event và kiểm tra vòng đời khóa/mở khóa/trạng thái mà không cài hook thật |
 | `tests/test_packaging_artifacts.py` | Kiểm tra tính hợp lệ file `.ico` và đồng bộ phiên bản giữa `version.py`, `modcli.spec` và `modcli.iss` |
+| `tests/test_release_pipeline.py` | Kiểm tra SemVer, đồng bộ/rollback version, AST spec/dependency audit, luồng `package`/`publish`/`production` và cô lập Packaged Mode |
 
 ---
 

@@ -108,6 +108,47 @@ class TestAppPathsAndSetupConfig(unittest.TestCase):
         self.assertEqual(reloaded.SKILLS_FOLDER_PATH, os.path.normpath(str(self.tmp_dir / "ReloadedSkills")))
         self.assertEqual(Path(reloaded.USER_DATA_DIR), self.tmp_dir.resolve())
 
+    def test_cli_set_mkdir_and_create_flags(self):
+        nested_dir = self.tmp_dir / "Nested" / "MCP"
+        self.assertFalse(nested_dir.exists())
+
+        # --mkdir tạo mới thư mục lồng nhau
+        rc1 = setup_config_cli.main(["set", "mcp_dir", str(nested_dir), "--mkdir"])
+        self.assertEqual(rc1, 0)
+        self.assertTrue(nested_dir.is_dir())
+
+        # --create, -m, -c đều hợp lệ và đặt cờ trước <key> cũng chạy chuẩn
+        dir_create = self.tmp_dir / "CreatedSkills"
+        rc2 = setup_config_cli.main(["set", "--create", "skills_dir", str(dir_create)])
+        self.assertEqual(rc2, 0)
+        self.assertTrue(dir_create.is_dir())
+
+        dir_short_m = self.tmp_dir / "ShortM"
+        self.assertEqual(setup_config_cli.main(["set", "testing_dir", str(dir_short_m), "-m"]), 0)
+        self.assertTrue(dir_short_m.is_dir())
+
+        dir_short_c = self.tmp_dir / "ShortC"
+        self.assertEqual(setup_config_cli.main(["set", "source_files_dir", str(dir_short_c), "-c"]), 0)
+        self.assertTrue(dir_short_c.is_dir())
+
+        # Khóa tệp (unikey_path) chỉ tạo thư mục cha chứ không tạo thư mục tên UniKeyNT.exe
+        fake_unikey = self.tmp_dir / "Tools" / "UniKey" / "UniKeyNT.exe"
+        self.assertEqual(setup_config_cli.main(["set", "unikey_path", str(fake_unikey), "--mkdir"]), 0)
+        self.assertTrue(fake_unikey.parent.is_dir())
+        self.assertFalse(fake_unikey.exists())
+
+        # Cờ lạ và trùng tên tệp phải gọi handle_cli_error -> SystemExit(1)
+        with patch("sys.stdout", new_callable=lambda: open(os.devnull, "w", encoding="utf-8")):
+            with self.assertRaises(SystemExit) as cm_flag:
+                setup_config_cli.main(["set", "mcp_dir", str(nested_dir), "--unknown"])
+            self.assertEqual(cm_flag.exception.code, 1)
+
+            existing_file = self.tmp_dir / "not_a_dir.txt"
+            existing_file.write_text("x", encoding="utf-8")
+            with self.assertRaises(SystemExit) as cm_file:
+                setup_config_cli.main(["set", "mcp_dir", str(existing_file), "--mkdir"])
+            self.assertEqual(cm_file.exception.code, 1)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

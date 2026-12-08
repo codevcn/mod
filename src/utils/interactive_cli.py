@@ -14,7 +14,7 @@ if hasattr(sys.stdout, "reconfigure"):
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-from configs.build_profile import filter_actions_for_profile
+from configs.build_profile import filter_actions_for_profile, is_type_allowed_in_profile
 from configs.paths import MOD_HISTORY_FILE_PATH
 from configs.version import get_version_info
 
@@ -77,10 +77,13 @@ TYPE_ACTION_MAP = {
         "ssh-conf",
         "ws",
     ],
-    "print": ["curl", "dir", "note", "os", "pc-power", "stts", "ws"],
-    "proxy": ["test"],
-    "py": ["env"],
+    "package": [],
     "paths": [],
+    "print": ["curl", "dir", "note", "os", "pc-power", "stts", "ws"],
+    "production": [],
+    "proxy": ["test"],
+    "publish": [],
+    "py": ["env"],
     "run": ["gen-qr", "keep-awake", "keep-screen", "lock-keyboard", "srt-count-line", "unikey"],
     "seek": [],
     "setup-config": ["edit", "path", "reset", "secrets", "set", "show", "unset", "wizard"],
@@ -119,6 +122,9 @@ TYPE_DESCRIPTIONS = {
     "list": "Liệt kê danh sách tất cả các type và action hiện có (hỗ trợ cờ -k/--key)",
     "ls": "Liệt kê danh sách tất cả các type và action hiện có (alias của 'list')",
     "doctor": "Kiểm tra sức khỏe môi trường, dependencies và đồng bộ nội bộ của Mod CLI",
+    "package": "Đóng gói bản Production (PyInstaller, Inno Setup, Portable & Smoke Test) [Dev Mode]",
+    "publish": "Commit, gắn tag SemVer & phát hành GitHub Release [Dev Mode]",
+    "production": "Chạy trọn gói đóng gói & xuất bản GitHub Release tuần tự [Dev Mode]",
 }
 
 SORTED_TYPES = sorted(TYPE_ACTION_MAP.keys())
@@ -130,6 +136,7 @@ def get_type_action_map() -> dict[str, list[str]]:
     return {
         t: filter_actions_for_profile(t, acts)
         for t, acts in TYPE_ACTION_MAP.items()
+        if is_type_allowed_in_profile(t)
     }
 
 def load_history() -> list[str]:

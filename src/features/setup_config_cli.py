@@ -1,6 +1,6 @@
 """
 setup_config_cli.py - Quản lý cấu hình người dùng tại `%APPDATA%\\ModCLI\\setup-config.json`:
-  mod setup-config [show|set|unset|reset|edit|path|secrets]
+  mod setup-config [show|set|unset|reset|edit|path|secrets|wizard]
 """
 
 from __future__ import annotations
@@ -55,6 +55,17 @@ SECRET_FIELDS = (
     ("TELEGRAM_CHAT_ID", "Telegram Chat ID nhận thông báo"),
     ("NTFY_DEFAULT_TOPIC", "Ntfy topic mặc định (tùy chọn)"),
 )
+
+FILE_PATH_KEYS = frozenset(
+    {
+        "unikey_path",
+        "ssh_config_path",
+        "antigravity_mcp_config_path",
+        "codex_mcp_config_path",
+        "claude_mcp_config_path",
+    }
+)
+SET_CREATE_FLAGS = frozenset({"--mkdir", "--create", "-m", "-c"})
 
 
 def _read_env_dict(env_path: Path) -> dict[str, str]:
@@ -196,16 +207,66 @@ def action_show(args: list[str]) -> int:
     return 0
 
 
-def action_set(args: list[str]) -> int:
-    if len(args) < 2:
+def _ensure_target_directory(target_path: str, is_file_key: bool) -> tuple[bool, Path]:
+    """Tạo thư mục đích (hoặc thư mục cha nếu là khóa đường dẫn tệp) khi chưa tồn tại."""
+    raw = Path(target_path)
+    dir_to_create = raw.parent if is_file_key else raw
+
+    if dir_to_create.is_file():
+        raise ModCLIError(
+            title="Không thể tạo thư mục do trùng tên tệp",
+            reason=f"Đường dẫn `{dir_to_create}` đang là một tệp tin tồn tại trên đĩa.",
+            suggestion="Chọn đường dẫn thư mục khác hoặc đổi tên tệp hiện có trước khi dùng `--mkdir` / `--create`.",
+        )
+
+    existed = dir_to_create.is_dir()
+    try:
+        dir_to_create.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise ModCLIError(
+            title="Không thể tạo thư mục",
+            reason=f"Tạo thư mục `{dir_to_create}` thất bại: {exc}",
+            suggestion="Kiểm tra lại ổ đĩa, ký tự hợp lệ và quyền ghi của thư mục.",
+        ) from exc
+    return (not existed), dir_to_create
+
+
+def _parse_set_args(args: list[str]) -> tuple[str, str, bool]:
+    """Tách `<key>`, `<value>` và cờ tạo thư mục (`--mkdir`/`--create`/`-m`/`-c`)."""
+    positionals: list[str] = []
+    create_missing = False
+
+    for arg in args:
+        low = arg.lower()
+        if low in SET_CREATE_FLAGS:
+            create_missing = True
+        elif arg.startswith("-"):
+            raise ModCLIError(
+                title=f"Cờ không hợp lệ cho 'mod setup-config set': '{arg}'",
+                reason="Subcommand `set` chỉ hỗ trợ cờ tạo thư mục `--mkdir`, `--create`, `-m` hoặc `-c`.",
+                suggestion='Ví dụ: `mod setup-config set mcp_dir "D:/D-Documents/MCP" --mkdir`',
+            )
+        else:
+            positionals.append(arg)
+
+    if len(positionals) < 2:
         raise ModCLIError(
             title="Thiếu tham số cho 'mod setup-config set'",
             reason="Cần truyền đủ `<key>` và `<value>`.",
-            suggestion='Ví dụ: `mod setup-config set skills_dir "D:/D-Documents/SKILLs"`',
+            suggestion='Ví dụ: `mod setup-config set skills_dir "D:/D-Documents/SKILLs" --mkdir`',
+        )
+    if len(positionals) > 2:
+        raise ModCLIError(
+            title="Thừa tham số cho 'mod setup-config set'",
+            reason=f"Chỉ nhận `<key>` và `<value>`, nhưng nhận dư: {' '.join(positionals[2:])}",
+            suggestion='Nếu đường dẫn có khoảng trắng, hãy bọc trong ngoặc kép: `mod setup-config set skills_dir "D:/My Skills" --mkdir`',
         )
 
-    raw_key = args[0]
-    raw_val = args[1]
+    return positionals[0], positionals[1], create_missing
+
+
+def action_set(args: list[str]) -> int:
+    raw_key, raw_val, create_missing = _parse_set_args(args)
     key = normalize_config_key(raw_key)
     if not key:
         sample_keys = ", ".join(f"`{f.key}`" for f in CONFIG_FIELDS[:6])
@@ -216,6 +277,14 @@ def action_set(args: list[str]) -> int:
         )
 
     normalized_val = _normalize_user_path_value(raw_val)
+    is_file_key = key in FILE_PATH_KEYS
+
+    created_dir: Path | None = None
+    if create_missing and normalized_val:
+        was_created, target_dir = _ensure_target_directory(normalized_val, is_file_key=is_file_key)
+        if was_created:
+            created_dir = target_dir
+
     payload = load_setup_config(auto_create=True)
     payload["paths"][key] = normalized_val
     cfg_path = save_setup_config(payload)
@@ -223,8 +292,14 @@ def action_set(args: list[str]) -> int:
     print(f"{C_GREEN}{C_BOLD}✅ Đã cập nhật:{C_RESET} {C_CYAN}{key}{C_RESET} = {C_WHITE}{normalized_val or '(trống)'}{C_RESET}")
     print(f"{C_GRAY}   Lưu tại: {cfg_path}{C_RESET}")
 
-    if normalized_val and not key.endswith("_path") and not Path(normalized_val).exists():
-        print(f"{C_YELLOW}⚠️  Lưu ý: Thư mục `{normalized_val}` hiện chưa tồn tại trên đĩa.{C_RESET}")
+    if created_dir is not None:
+        label = "thư mục cha" if is_file_key else "thư mục"
+        print(f"{C_GREEN}📁 Đã tạo {label}:{C_RESET} {C_WHITE}{created_dir}{C_RESET}")
+
+    if normalized_val and not is_file_key and not Path(normalized_val).exists():
+        print(f"{C_YELLOW}⚠️  Lưu ý: Thư mục `{normalized_val}` hiện chưa tồn tại trên đĩa (thêm `--mkdir` / `--create` để tạo tự động).{C_RESET}")
+    elif normalized_val and is_file_key and not Path(normalized_val).exists():
+        print(f"{C_YELLOW}⚠️  Lưu ý: Tệp `{normalized_val}` hiện chưa tồn tại trên đĩa.{C_RESET}")
     return 0
 
 
@@ -330,11 +405,11 @@ def _prompt_field_group(title: str, category: str, paths_dict: dict[str, str], d
             continue
         normalized = _normalize_user_path_value(raw)
         paths_dict[spec.key] = normalized
-        if normalized and not spec.key.endswith("_path") and not Path(normalized).exists():
+        if normalized and spec.key not in FILE_PATH_KEYS and not Path(normalized).exists():
             mk = input(f"    {C_YELLOW}Thư mục chưa tồn tại. Tạo ngay `{normalized}`? [y/N]: {C_RESET}").strip().lower()
             if mk == "y":
-                Path(normalized).mkdir(parents=True, exist_ok=True)
-                print(f"    {C_GREEN}✓ Đã tạo thư mục.{C_RESET}")
+                _, created = _ensure_target_directory(normalized, is_file_key=False)
+                print(f"    {C_GREEN}✓ Đã tạo thư mục: {created}{C_RESET}")
     return changed
 
 

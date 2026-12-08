@@ -40,11 +40,7 @@ git diff
 
 ### Bước 2: Dọn Dẹp & Chuẩn Bị Hoàn Tất
 1. **Xóa file tạm:** Nếu có file scratch trong thư mục `.gemini/.../scratch/` hoặc dữ liệu test cục bộ, tiến hành xóa sạch.
-2. **Làm mới cây thư mục (nếu có):**
-   ```bash
-   python print_project_tree.py
-   ```
-3. **Đồng bộ tài liệu 3 lớp (nếu có thay đổi tính năng):**
+2. **Đồng bộ tài liệu 3 lớp (nếu có thay đổi tính năng):**
    - `src/contents/help.txt`
    - `src/contents/app_features.yml`
    - `PROJECT_CONTEXT.md`
