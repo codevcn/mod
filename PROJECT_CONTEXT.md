@@ -63,7 +63,9 @@ d:\D-Documents\TOOLs\mod\
 ├── PROJECT_CONTEXT.md                  # File này - Bối cảnh & kiến trúc hệ thống cho AI Agent
 ├── .agent/skills/                      # Kỹ năng chuẩn cho AI Coding Agent (Open Agent Skills standard)
 │   ├── mod-cli-developer/              # SOP chuẩn phát triển, thêm, sửa, xóa tính năng Mod CLI
-│   └── mod-git-commit/                 # SOP review thay đổi, dọn dẹp file tạm, commit & push
+│   ├── mod-git-commit/                 # SOP review thay đổi, dọn dẹp file tạm, commit & push
+│   ├── mod-release/                    # SOP tự động hóa đóng gói & phát hành GitHub Release (`mod production`)
+│   └── readme/                         # SOP viết và cập nhật README chuẩn dự án
 ├── data/                               # Dữ liệu runtime nội bộ của công cụ
 │   ├── credentials/.mod_history        # Lịch sử câu lệnh nhập trong interactive REPL
 │   └── media/audio/                    # Âm thanh thông báo mặc định (burnttoast sound MP3)
@@ -203,6 +205,7 @@ Khi AI Agent thực hiện thêm, sửa hoặc tối ưu tính năng trên Mod C
      - *(Chỉ cập nhật `PROJECT_CONTEXT.md` khi có thay đổi về kiến trúc hệ thống, cấu hình runtime hoặc cơ chế nền tảng).*
    - **Bước 5:** Kiểm thử thực thi (`mod <type> <action> --info` và chạy thử lệnh thực tế).
 3. **Quy trình commit & push:** Tuân thủ [`.agent/skills/mod-git-commit/SKILL.md`](file:///d:/D-Documents/TOOLs/mod/.agent/skills/mod-git-commit/SKILL.md) và chạy `mod git commit -m "<conventional_commit_msg>"`.
+4. **Quy trình đóng gói & xuất bản GitHub Release:** Tuân thủ [`.agent/skills/mod-release/SKILL.md`](file:///d:/D-Documents/TOOLs/mod/.agent/skills/mod-release/SKILL.md) và chạy `mod production` (`mod publish --no-assets` nếu chỉ xuất bản source).
 
 ---
 

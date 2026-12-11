@@ -98,12 +98,14 @@ production        :to run 'package' and 'publish' sequentially with a single con
 ## git:
    commit -m "msg":add all files and commit with a message and push with upstream.
    remote         :print git remote URL (git remote -v).
-   dl-folder <url> [dest]
-                  :download folder and all its contents recursively from GitHub repo (without .git).
-                  // Example: mod git dl-folder "https://github.com/obra/superpowers/tree/main/skills/systematic-debugging" .
-   dl-file <url> [dest]
-                  :download single file from GitHub repo.
-                  // Example: mod git dl-file "https://github.com/obra/superpowers/blob/main/skills/systematic-debugging/SKILL.md" .
+   dl-folder <url> [dest] [-d, --dest <path>] [-p, --pick]
+                  :download folder and all its contents recursively from GitHub repo (without .git). Prompts to choose destination folder on your PC when `[dest]` is omitted.
+                  // Example: mod git dl-folder "https://github.com/obra/superpowers/tree/main/skills/systematic-debugging"
+                  // Example: mod git dl-folder "https://github.com/obra/superpowers/tree/main/skills/systematic-debugging" "D:/Downloads"
+   dl-file <url> [dest] [-d, --dest <path>] [-p, --pick]
+                  :download single file from GitHub repo. Prompts to choose destination folder on your PC when `[dest]` is omitted.
+                  // Example: mod git dl-file "https://github.com/obra/superpowers/blob/main/skills/systematic-debugging/SKILL.md"
+                  // Example: mod git dl-file "https://github.com/obra/superpowers/blob/main/skills/systematic-debugging/SKILL.md" "D:/Downloads"
    stash [list, ls]
                   :show list of git stashes in mod tool repository.
                   // Example: mod git stash list
@@ -448,7 +450,7 @@ The command `mod open ws` will open the working workspaces in system folder.
 The command `mod compress` will compress current project to "mod-{timestamp}.zip" in root folder.
 The command `mod compress folder --info` will explain how to use the command "mod compress folder".
 The command `mod git commit -m "update"` will execute git add, commit and push.
-The command `mod git dl-folder "<github_folder_url>" .` will download specified folder from GitHub without .git folder.
+The command `mod git dl-folder "<github_folder_url>"` will prompt you to choose a destination folder on your PC, then download the folder without `.git` (or pass `[dest]` directly).
 The command `mod git stash list` will show all stashes in mod repository.
 The command `mod git drop` will prompt you to select a stash to drop.
 The command `mod file delete "D:/path" "txt,jpg"` will delete files with specified extensions "txt" and "jpg".
