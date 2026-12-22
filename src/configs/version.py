@@ -2,10 +2,13 @@
 Standardized Version & Metadata Management for Mod CLI.
 """
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 APP_NAME = "Mod CLI"
 APP_ALIAS = "mod"
 APP_DESCRIPTION = "A modular automation and developer productivity CLI tool."
+GITHUB_OWNER = "codevcn"
+GITHUB_REPO = "mod"
+APP_REPO_URL = f"https://github.com/{GITHUB_OWNER}/{GITHUB_REPO}"
 
 
 def get_version_tag() -> str:

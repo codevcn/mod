@@ -72,6 +72,7 @@ MOD_TYPE_KEEP = "keep"
 MOD_TYPE_LOCK_KEYBOARD = "lock-keyboard"
 MOD_TYPE_FIND = "find"
 MOD_TYPE_DOCTOR = "doctor"
+MOD_TYPE_UPDATE = "update"
 MOD_TYPE_PACKAGE = "package"
 MOD_TYPE_PUBLISH = "publish"
 MOD_TYPE_PRODUCTION = "production"
@@ -643,6 +644,10 @@ def cmd_doctor(args: list[str]):
     sys.exit(run_feature("doctor", args))
 
 
+def cmd_update(args: list[str]):
+    sys.exit(run_feature("update_cli", args))
+
+
 def cmd_package(args: list[str]):
     sys.exit(run_feature("package_cmd", args))
 
@@ -841,6 +846,8 @@ def dispatch_command(
         cmd_find(action_included, remaining_args)
     elif type_included == MOD_TYPE_DOCTOR:
         cmd_doctor(feature_args[1:])
+    elif type_included == MOD_TYPE_UPDATE:
+        cmd_update(feature_args[1:])
     elif type_included == MOD_TYPE_PACKAGE:
         if is_packaged_mode():
             raise InvalidTypeError(type_included)

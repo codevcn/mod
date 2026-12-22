@@ -90,6 +90,7 @@ TYPE_ACTION_MAP = {
     "skill": ["add", "commit", "find", "git-commit", "import", "list", "list-project", "list-prj", "ls", "ls-prj", "ls-project", "off-invo", "off-invocation", "on-invo", "on-invocation", "open", "p", "prj", "project", "remove", "rm", "search", "set"],
     "toast": ["--syntax"],
     "tunnel": [],
+    "update": [],
 }
 
 TYPE_DESCRIPTIONS = {
@@ -122,6 +123,7 @@ TYPE_DESCRIPTIONS = {
     "list": "Liệt kê danh sách tất cả các type và action hiện có (hỗ trợ cờ -k/--key)",
     "ls": "Liệt kê danh sách tất cả các type và action hiện có (alias của 'list')",
     "doctor": "Kiểm tra sức khỏe môi trường, dependencies và đồng bộ nội bộ của Mod CLI",
+    "update": "Kiểm tra bản phát hành mới nhất trên GitHub Releases, đối chiếu SHA-256 và cập nhật Mod CLI",
     "package": "Đóng gói bản Production (PyInstaller, Inno Setup, Portable & Smoke Test) [Dev Mode]",
     "publish": "Commit, gắn tag SemVer & phát hành GitHub Release [Dev Mode]",
     "production": "Chạy trọn gói đóng gói & xuất bản GitHub Release tuần tự [Dev Mode]",

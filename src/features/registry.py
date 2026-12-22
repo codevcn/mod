@@ -220,6 +220,10 @@ def _load_test_proxy() -> Callable:
     from features import test_proxy
     return test_proxy.main
 
+def _load_update_cli() -> Callable:
+    from features import update_cli
+    return update_cli.main
+
 def _load_system_git() -> Callable:
     from features.system import _git
     return _git.main
@@ -294,6 +298,7 @@ FEATURE_LOADERS: dict[str, Callable[[], Callable]] = {
     "srt_count_line": _load_srt_count_line,
     "sync_to_gdrive": _load_sync_to_gdrive,
     "test_proxy": _load_test_proxy,
+    "update_cli": _load_update_cli,
     "system_git": _load_system_git,
     "system_print_content": _load_system_print_content,
     "system_print_feature_description": _load_system_print_feature_description,

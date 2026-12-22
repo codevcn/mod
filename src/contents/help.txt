@@ -44,6 +44,7 @@ setup-config      :interactive wizard & CLI manager for user paths (setup-config
 seek              :to search types and actions by keyword with meanings.
 list, ls          :to list all available types and actions (names only, supports -k/--key).
 doctor            :to run environment, dependencies, .env, paths, and registry sync diagnostics.
+update            :to check GitHub Releases for a newer Mod CLI version, verify SHA256SUMS.txt, and launch updater.
 package           :to run the production packaging pipeline (tests, PyInstaller, Inno Setup, smoke test) [Dev Mode].
 publish           :to commit/push, tag SemVer and publish a GitHub Release via gh CLI [Dev Mode].
 production        :to run 'package' and 'publish' sequentially with a single confirmation [Dev Mode].
@@ -424,6 +425,14 @@ production        :to run 'package' and 'publish' sequentially with a single con
                   // Example: mod doctor
                   // Example: mod doctor --verbose
                   // Example: mod doctor --strict
+
+## update:
+   [--check] [--force] [-y, --yes] [--silent] [--installer | --portable] [--dir <path>]
+                  :check GitHub Releases for the latest Mod CLI version, download the installer (or portable zip), verify SHA256SUMS.txt, and launch the updater automatically.
+                  // Example: mod update
+                  // Example: mod update --check
+                  // Example: mod update -y --silent
+                  // Example: mod update --portable
 
 ## package:
    [--skip-tests] [--portable-only] [-y, --yes]

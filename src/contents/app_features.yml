@@ -919,6 +919,17 @@ mod_tool:
           flags: "--bump, --version, -m, --message, --skip-tests, --notes-file, -y, --yes"
           conditions: "Yêu cầu chạy ở Dev Mode với đầy đủ PyInstaller, Inno Setup 6, `git` và `gh`."
 
+    - name: "update"
+      description: "Kiểm tra & cập nhật Mod CLI từ GitHub Releases"
+      actions:
+        - id: "ACTION 78"
+          title: "Kiểm tra & Tự Động Cập Nhật Mod CLI (Update)"
+          command: "mod update [--check] [--force] [-y|--yes] [--silent] [--installer|--portable] [--dir <path>]"
+          summary: "Kiểm tra bản phát hành mới nhất trên GitHub Releases, tải gói cài đặt, đối chiếu SHA256SUMS.txt và khởi chạy trình cập nhật."
+          details: "Truy vấn trực tiếp GitHub Releases của `codevcn/mod` (không cần `gh` CLI hay `git`; có fallback redirect HTML nếu API bị rate limit). Nếu có phiên bản mới hơn (hoặc dùng `--force`), tool hiển thị tóm tắt thay đổi, hỏi xác nhận (bỏ qua với `-y/--yes`), tải `SHA256SUMS.txt` và gói cài phù hợp (`ModCLI-Setup-v*.exe` cho bản cài đặt, hoặc `ModCLI-Portable-v*-win64.zip` khi dùng bản Portable / `--portable`), kiểm tra toàn vẹn SHA-256 (tự xóa nếu không khớp), rồi khởi chạy bộ cài tách rời và thoát tiến trình hiện tại để ghi đè an toàn mà vẫn giữ nguyên cấu hình trong `%APPDATA%\\ModCLI`."
+          flags: "--check, --force, -y, --yes, --silent, --installer, --portable, --dir <path>"
+          conditions: "Yêu cầu kết nối mạng Internet tới GitHub Releases."
+
 config:
 
   ROOT_FOLDER_PATH: "Đường dẫn gốc của mod project."

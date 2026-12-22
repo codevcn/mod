@@ -94,6 +94,11 @@
    mod doctor
    mod setup-config
    ```
+   Và sau khi đã cài đặt, để kiểm tra hoặc cập nhật lên bản phát hành mới nhất về sau:
+   ```powershell
+   mod update --check   # Chỉ kiểm tra bản mới trên GitHub Releases
+   mod update           # Tải bộ cài, đối chiếu SHA256SUMS.txt & tự khởi chạy trình cập nhật
+   ```
    Ví dụ kết quả mong đợi khi chạy `mod --version`:
    ```text
    Mod CLI (mod) v1.2.0 - A modular automation and developer productivity CLI tool.
@@ -256,7 +261,7 @@ Gõ `mod` không kèm tham số để mở REPL: hỗ trợ bắt phím thời g
 
 | Nhóm lệnh (`type`) | Các hành động tiêu biểu |
 | :--- | :--- |
-| `setup-config`, `paths`, `doctor` | Wizard & CLI quản lý `setup-config.json`, kiểm tra trạng thái đường dẫn, chẩn đoán hệ thống |
+| `setup-config`, `paths`, `doctor`, `update` | Wizard & CLI quản lý `setup-config.json`, kiểm tra trạng thái đường dẫn, chẩn đoán hệ thống & tự cập nhật từ GitHub Releases |
 | `ls`, `list`, `seek` | Liệt kê tên lệnh (`mod ls -k <kw>`) hoặc tìm kiếm lệnh kèm giải thích (`mod seek <kw>`) |
 | `open`, `code`, `edit` | Mở thư mục hệ thống/IDE, quản lý alias đường dẫn cá nhân (`add`, `list`, `rm`, `<alias>`), mở file kèm Focus/Browser (`open file`) |
 | `file`, `folder`, `find` | Tạo/đổi tên/xóa/lọc đuôi file hàng loạt, tạo cây linear (`cr-linear`), merge thư mục, cấu hình Chrome downloads, tìm kiếm DFS cắt tỉa thư mục rác |
@@ -312,6 +317,7 @@ $env:MOD_PACKAGED_MODE = "1"; python src/main.py doctor; Remove-Item Env:MOD_PAC
 | `tests/test_release_pipeline.py` | Kiểm tra SemVer, đồng bộ/rollback version, AST spec/dependency audit, luồng `package`/`publish`/`production` và cô lập Packaged Mode |
 | `tests/test_git_download.py` | Kiểm tra `mod git dl-folder` / `dl-file`: hỏi thư mục lưu tương tác, hộp thoại Windows Explorer, `@alias`, tạo thư mục mới và truyền đích trực tiếp |
 | `tests/test_skill_add.py` | Kiểm tra `mod skill add`: nhận folder/zip/rar, chống Zip Slip, quét `SKILL.md` đơn & đa skill, chọn category từng skill và cờ `--category` |
+| `tests/test_update_cli.py` | Kiểm tra `mod update`: parse/so sánh SemVer, parse `SHA256SUMS.txt`, fallback API GitHub, từ chối sai SHA-256 và khởi chạy updater tách rời |
 
 ---
 
