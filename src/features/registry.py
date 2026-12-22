@@ -180,6 +180,10 @@ def _load_setup_venv_in_project() -> Callable:
     from features import setup_venv_in_project
     return setup_venv_in_project.main
 
+def _load_skill_add() -> Callable:
+    from features import skill_add
+    return skill_add.main
+
 def _load_skill_git_commit() -> Callable:
     from features import skill_git_commit
     return skill_git_commit.main
@@ -280,6 +284,7 @@ FEATURE_LOADERS: dict[str, Callable[[], Callable]] = {
     "set_download_path_in_chrome": _load_set_download_path_in_chrome,
     "setup_config_cli": _load_setup_config_cli,
     "setup_venv_in_project": _load_setup_venv_in_project,
+    "skill_add": _load_skill_add,
     "skill_git_commit": _load_skill_git_commit,
     "skill_import": _load_skill_import,
     "skill_invocation": _load_skill_invocation,

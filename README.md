@@ -262,7 +262,7 @@ Gõ `mod` không kèm tham số để mở REPL: hỗ trợ bắt phím thời g
 | `file`, `folder`, `find` | Tạo/đổi tên/xóa/lọc đuôi file hàng loạt, tạo cây linear (`cr-linear`), merge thư mục, cấu hình Chrome downloads, tìm kiếm DFS cắt tỉa thư mục rác |
 | `compress` | `compress folder <path>` (tiến độ `%` / `ETA`, `.compressignore` / JSON config, hủy an toàn bằng `q`/`Esc`/`Ctrl+C`), `compress init-ignore`; Dev Mode có thêm `mod compress` nén cả repo |
 | `git`, `gist`, `gdrive` | Tải thư mục/file lẻ từ GitHub repo (`dl-folder`, `dl-file`); Dev Mode có `commit`, `stash`, `drop`, `remote`; CRUD & kiểm toán GitHub Gist; đồng bộ Google Drive qua `rclone` / `gdown` |
-| `skill`, `mcp` | Cài đặt AI Skills vào project (`.agents/skills`) hoặc Global Agent (`agy`, `codex`, `claude`, `all`), `find`, `list`, `on-invo` / `off-invo`, mở cấu hình MCP |
+| `skill`, `mcp` | Cài đặt AI Skills vào project (`.agents/skills`) hoặc Global Agent (`agy`, `codex`, `claude`, `all`), `add` từ thư mục/zip/rar, `import`, `find`, `list`, `on-invo` / `off-invo`, mở cấu hình MCP |
 | `notify`, `toast` | Gửi thông báo `ntfy` (mặc định), `telegram`, Windows `toast` kèm âm thanh `.mp3`/`.wav` |
 | `lock-keyboard`, `keep`, `run` | Khóa/mở khóa bàn phím Windows (`lock`, `unlock`, `toggle`, `status`, `launchers`), giữ sáng màn hình (`keep`), tạo mã QR (`run gen-qr`), giữ server không ngủ (`run keep-awake`), đếm dòng `.srt`, mở UniKey |
 | `dev`, `aroidkeep`, `tunnel`, `proxy`, `py`, `print` | Điều khiển Android qua ADB & `scrcpy`, mở Cloudflare Quick Tunnel (`tunnel`), kiểm tra proxy (`proxy test`), tạo venv Python (`py env`), in cURL/OS/Power/Note |
@@ -311,6 +311,7 @@ $env:MOD_PACKAGED_MODE = "1"; python src/main.py doctor; Remove-Item Env:MOD_PAC
 | `tests/test_packaging_artifacts.py` | Kiểm tra tính hợp lệ file `.ico` và đồng bộ phiên bản giữa `version.py`, `modcli.spec` và `modcli.iss` |
 | `tests/test_release_pipeline.py` | Kiểm tra SemVer, đồng bộ/rollback version, AST spec/dependency audit, luồng `package`/`publish`/`production` và cô lập Packaged Mode |
 | `tests/test_git_download.py` | Kiểm tra `mod git dl-folder` / `dl-file`: hỏi thư mục lưu tương tác, hộp thoại Windows Explorer, `@alias`, tạo thư mục mới và truyền đích trực tiếp |
+| `tests/test_skill_add.py` | Kiểm tra `mod skill add`: nhận folder/zip/rar, chống Zip Slip, quét `SKILL.md` đơn & đa skill, chọn category từng skill và cờ `--category` |
 
 ---
 

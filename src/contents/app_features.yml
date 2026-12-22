@@ -625,6 +625,13 @@ mod_tool:
           summary: "Sao chép một hoặc nhiều AI Skill đang cài đặt tại Antigravity, Claude Code hoặc Codex về thư mục phân loại trong kho SKILLS_FOLDER_PATH."
           details: "Nếu bỏ trống `skill_name`, bắt buộc phải truyền `--from-ai` để hệ thống quét AI Agent đó, liệt kê danh sách skill kèm trạng thái invocation (hỗ trợ lọc `--key`/`-k` và `--filter`/`-f`) cho phép chọn nhiều theo số thứ tự (`1 2 4`) hoặc `'a'` (tất cả) tương tự `mod skill on-invo`. Tự động lọc các thư mục con cấp 1 có hậu tố '-skill' trong SKILLS_FOLDER_PATH làm giá trị hợp lệ cho `--to-folder` (hỗ trợ gõ tắt bỏ hậu tố như `outside` -> `outside-skill`). Kiểm tra trùng lặp trên toàn kho trước khi copy."
           conditions: "Phải truyền `skill_name` hoặc `--from-ai <agy|claude|codex>`. Skill nguồn phải có file SKILL.md và `--to-folder` phải khớp thư mục '*-skill' hợp lệ."
+        - id: "ACTION 48k"
+          title: "Thêm Skill Từ Thư Mục, File ZIP Hoặc RAR Vào Kho (Add)"
+          command: "mod skill add <folder_or_zip_or_rar_path> [--category <category_folder>]"
+          summary: "Phân tích thư mục cục bộ, tệp `.zip` hoặc `.rar` để liệt kê toàn bộ skill (thư mục chứa `SKILL.md`) và thêm vào các thư mục category trong kho SKILLS_FOLDER_PATH."
+          details: "Chỉ chấp nhận đường dẫn nguồn là thư mục, tệp `.zip` hoặc tệp `.rar`. Nếu là tệp nén (`.zip` / `.rar`), hệ thống giải nén tạm thời an toàn (chống Zip Slip; giải nén `.rar` qua UnRAR/WinRAR/7-Zip/tar Windows) và dọn sạch sau khi xong. Quét nhận diện skill theo đúng logic tìm tệp con trực tiếp `SKILL.md` (hỗ trợ cả nguồn là 1 skill đơn lẻ hoặc gói chứa nhiều skill ở nhiều cấp thư mục), in danh sách toàn bộ skill phát hiện được, sau đó hỏi người dùng chọn thư mục category cho từng skill (hoặc truyền `--category <folder>` / `--cat <folder>` — hỗ trợ gõ tắt như `outside` -> `outside-skill` hoặc tạo category mới — để đặt tất cả vào cùng 1 thư mục category). Hỏi xác nhận an toàn khi ghi đè hoặc trùng lặp trong kho."
+          flags: "--category <folder>, --cat <folder>"
+          conditions: "Đường dẫn `SKILLS_FOLDER_PATH` phải tồn tại; nguồn chỉ chấp nhận thư mục, `.zip` hoặc `.rar` có chứa ít nhất 1 thư mục hợp lệ chứa `SKILL.md`."
 
     - name: "toast"
       description: "Thông báo Desktop Windows"

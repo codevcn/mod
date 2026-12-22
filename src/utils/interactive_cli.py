@@ -87,7 +87,7 @@ TYPE_ACTION_MAP = {
     "run": ["gen-qr", "keep-awake", "keep-screen", "lock-keyboard", "srt-count-line", "unikey"],
     "seek": [],
     "setup-config": ["edit", "path", "reset", "secrets", "set", "show", "unset", "wizard"],
-    "skill": ["commit", "find", "git-commit", "import", "list", "list-project", "list-prj", "ls", "ls-prj", "ls-project", "off-invo", "off-invocation", "on-invo", "on-invocation", "open", "p", "prj", "project", "remove", "rm", "search", "set"],
+    "skill": ["add", "commit", "find", "git-commit", "import", "list", "list-project", "list-prj", "ls", "ls-prj", "ls-project", "off-invo", "off-invocation", "on-invo", "on-invocation", "open", "p", "prj", "project", "remove", "rm", "search", "set"],
     "toast": ["--syntax"],
     "tunnel": [],
 }
@@ -111,7 +111,7 @@ TYPE_DESCRIPTIONS = {
     "tunnel": "Mở Cloudflare Quick Tunnel cho cổng cục bộ",
     "proxy": "Kiểm tra kết nối và tính hợp lệ của proxy",
     "mcp": "Thiết lập và copy các thư mục MCP",
-    "skill": "Thiết lập và copy các thư mục Skill AI từ kho lưu trữ",
+    "skill": "Thiết lập, thêm mới và quản lý các thư mục Skill AI từ kho lưu trữ",
     "toast": "Gửi Windows Toast notification kèm âm thanh tùy chỉnh",
     "py": "Thiết lập môi trường ảo Python (venv) cho dự án",
     "keep": "Giữ màn hình Windows luôn sáng (alias rút gọn của 'run keep-screen')",

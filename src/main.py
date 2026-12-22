@@ -187,6 +187,7 @@ MOD_MCP_SET = "set"
 MOD_MCP_OPEN_CONFIG = "open-config"
 # skill
 MOD_SKILL_OPEN = "open"
+MOD_SKILL_ADD = "add"
 MOD_SKILL_SET = "set"
 MOD_SKILL_REMOVE = "remove"
 MOD_SKILL_OFF_INVO = "off-invocation"
@@ -608,6 +609,8 @@ def cmd_skill(action, remaining_args, default_ide_prefix="code"):
         feature_key = "skill_git_commit"
     elif act_lower == "import":
         feature_key = "skill_import"
+    elif act_lower == "add":
+        feature_key = "skill_add"
     elif act_lower in ("list", "ls", "list-project", "list-prj", "ls-prj", "ls-project", "find", "search"):
         feature_key = "skill_list"
     else:
@@ -783,6 +786,7 @@ def dispatch_command(
     elif type_included == MOD_TYPE_SKILL:
         valid_actions = [
             MOD_SKILL_OPEN,
+            MOD_SKILL_ADD,
             MOD_SKILL_SET,
             MOD_SKILL_REMOVE,
             MOD_SKILL_OFF_INVO,

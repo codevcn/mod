@@ -2,12 +2,10 @@
 # Repo Link: https://github.com/codevcn/tools-box.git
 ===========================================
 # Help for mod command:
+Mod CLI (mod) là bộ công cụ dòng lệnh tập trung trên Windows giúp tự động hóa các tác vụ hằng ngày — từ quản lý tệp/thư mục, Git, đám mây, AI Skills & MCP đến các tiện ích hệ thống — qua một cú pháp thống nhất.
 
 # Usage:
 mod <type> <action> [args...] [--info | --help]
-
-Dispatcher xử lý flags: --info (--des), --version (-v), và --help (in tài liệu chi tiết khi đi kèm lệnh, hoặc in bảng help này khi đứng một mình).
-Mọi args sau <action> được forward nguyên vẹn cho feature script tự xử lý.
 
 # Dispatcher flags:
 -h, --help        :print this help when standalone; or alias of --info when paired with <type>/<action>.
@@ -324,6 +322,11 @@ production        :to run 'package' and 'publish' sequentially with a single con
                   // Example: mod skill import diagram-design --to-folder outside-skill
                   // Example: mod skill import --from-ai agy -k diagram
                   // Example: mod skill import --from-ai claude -f off --to-folder my
+   add <source_path> [--category <folder>]
+                  :analyze a local folder, .zip, or .rar archive containing one or more skills (folders with SKILL.md), list all found skills, and add them into central skills repo (asks category per skill, or places all under --category).
+                  // Example: mod skill add "D:/Downloads/cool-skills.zip"
+                  // Example: mod skill add "D:/Downloads/my-skill" --category outside-skill
+                  // Example: mod skill add "D:/Downloads/bundle.rar" --category outside
 
 ## toast:
    <title> [msg...] [--audio <path>]
