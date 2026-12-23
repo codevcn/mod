@@ -1,4 +1,4 @@
-"""Automated unit & integration tests cho `mod setup-monitor` và `mod monitor`."""
+"""Automated unit & integration tests cho `mod monitor` (setup, start, stop, file-path, report, reset)."""
 
 from __future__ import annotations
 
@@ -30,7 +30,8 @@ from features.monitor import (  # noqa: E402
     store,
     writer,
 )
-from utils.errors import ModCLIError  # noqa: E402
+from utils.errors import InvalidTypeError, ModCLIError, VALID_TYPES  # noqa: E402
+from utils import interactive_cli  # noqa: E402
 
 
 class TestMonitorSchemaAndPrivacy(unittest.TestCase):
@@ -183,19 +184,31 @@ class TestMonitorStoreAndWriter(unittest.TestCase):
 
 
 class TestSetupMonitorFlows(unittest.TestCase):
+    def test_setup_monitor_command_removed_and_monitor_actions_registered(self):
+        import main as mod_main
+
+        self.assertNotIn("setup-monitor", VALID_TYPES)
+        self.assertNotIn("setup-monitor", interactive_cli.TYPE_ACTION_MAP)
+        self.assertEqual(
+            interactive_cli.TYPE_ACTION_MAP["monitor"],
+            ["file-path", "report", "reset", "setup", "start", "stop"],
+        )
+        with self.assertRaises(InvalidTypeError):
+            mod_main.dispatch_command(["setup-monitor"])
+
     def test_first_run_cancel_and_setup_then_second_run_health_and_recovery(self):
         with tempfile.TemporaryDirectory() as tmp:
             data_dir = Path(tmp) / "appdata"
             custom_mon_dir = Path(tmp) / "MyMonitor"
             with patch.dict(os.environ, {"MOD_DATA_DIR": str(data_dir)}):
-                # 1. Hủy lần đầu -> KHÔNG tạo monitor-config.json
+                # 1. Hủy lần đầu qua `monitor setup` -> KHÔNG tạo monitor-config.json
                 buf_cancel = io.StringIO()
                 with (
                     patch("builtins.input", side_effect=["q"]),
                     contextlib.redirect_stdout(buf_cancel),
                     self.assertRaises(SystemExit) as cm_cancel,
                 ):
-                    setup_cmd.main([])
+                    monitor_cli.main(["setup"])
                 self.assertEqual(cm_cancel.exception.code, 0)
                 self.assertFalse(monitor_config.get_monitor_config_path().is_file())
                 self.assertIn("THIẾT LẬP MOD CLI MONITOR", buf_cancel.getvalue())
@@ -207,7 +220,7 @@ class TestSetupMonitorFlows(unittest.TestCase):
                     contextlib.redirect_stdout(buf_setup),
                     self.assertRaises(SystemExit) as cm_setup,
                 ):
-                    setup_cmd.main([])
+                    monitor_cli.main(["setup"])
                 self.assertEqual(cm_setup.exception.code, 0)
                 db_path = custom_mon_dir / "mod_monitor.db"
                 self.assertTrue(db_path.is_file())
@@ -216,7 +229,7 @@ class TestSetupMonitorFlows(unittest.TestCase):
                 # 3. Chạy lần 2 khi DB khỏe mạnh -> báo nguyên vẹn
                 buf_ok = io.StringIO()
                 with contextlib.redirect_stdout(buf_ok), self.assertRaises(SystemExit) as cm_ok:
-                    setup_cmd.main([])
+                    monitor_cli.main(["setup"])
                 self.assertEqual(cm_ok.exception.code, 0)
                 self.assertIn("còn nguyên vẹn", buf_ok.getvalue())
 
@@ -230,10 +243,126 @@ class TestSetupMonitorFlows(unittest.TestCase):
                     contextlib.redirect_stdout(buf_recover),
                     self.assertRaises(SystemExit) as cm_rec,
                 ):
-                    setup_cmd.main([])
+                    monitor_cli.main(["setup"])
                 self.assertEqual(cm_rec.exception.code, 0)
                 self.assertIn("KHÔNG TRUY CẬP ĐƯỢC", buf_recover.getvalue())
                 self.assertTrue(db_path.is_file())
+
+    def test_monitor_stop_and_start_confirmation_flags_idempotency_and_health_guard(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data_dir = Path(tmp) / "appdata"
+            mon_dir = Path(tmp) / "mon"
+            db_path = mon_dir / "mod_monitor.db"
+            store.init_monitor_db(db_path)
+            store.record_event(db_path, schema.build_monitor_event(["ls"]))
+
+            with patch.dict(os.environ, {"MOD_DATA_DIR": str(data_dir)}):
+                # 1. Chưa setup -> stop / start đều báo lỗi rõ ràng hướng dẫn `mod monitor setup`
+                for act in ("stop", "start"):
+                    with self.assertRaises(ModCLIError) as cm_err:
+                        monitor_cli.main([act])
+                    self.assertIn("mod monitor setup", cm_err.exception.reason)
+
+                monitor_config.save_monitor_config(
+                    {
+                        "enabled": True,
+                        "monitor_dir": str(mon_dir),
+                        "db_path": str(db_path),
+                        "setup_at": "2026-12-23T00:00:00+00:00",
+                        "created_by_version": "3.0.0",
+                    }
+                )
+
+                # 2. Cờ/tham số không hợp lệ -> exit 1
+                for act in ("stop", "start"):
+                    with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as cm_bad:
+                        monitor_cli.main([act, "--bogus"])
+                    self.assertEqual(cm_bad.exception.code, 1)
+
+                # 3. `start` khi đang bật -> idempotent, không hỏi xác nhận
+                buf_start_idem = io.StringIO()
+                with contextlib.redirect_stdout(buf_start_idem), self.assertRaises(SystemExit) as cm_si:
+                    monitor_cli.main(["start"])
+                self.assertEqual(cm_si.exception.code, 0)
+                self.assertIn("HOẠT ĐỘNG", buf_start_idem.getvalue())
+
+                # 4. `stop` mặc định [y/N]: Enter / 'n' / 'q' -> hủy, giữ nguyên enabled=True
+                for cancel_ans in ("", "n", "q"):
+                    with (
+                        patch("builtins.input", side_effect=[cancel_ans]),
+                        contextlib.redirect_stdout(io.StringIO()),
+                        self.assertRaises(SystemExit) as cm_c,
+                    ):
+                        monitor_cli.main(["stop"])
+                    self.assertEqual(cm_c.exception.code, 0)
+                    self.assertTrue(monitor_config.is_monitor_enabled())
+
+                # 5. `stop` nhập 'y' -> tắt thành công, giữ nguyên metadata & dữ liệu DB
+                with (
+                    patch("builtins.input", side_effect=["y"]),
+                    contextlib.redirect_stdout(io.StringIO()),
+                    self.assertRaises(SystemExit) as cm_stop,
+                ):
+                    monitor_cli.main(["stop"])
+                self.assertEqual(cm_stop.exception.code, 0)
+                self.assertFalse(monitor_config.is_monitor_enabled())
+                cfg_paused = monitor_config.load_monitor_config()
+                self.assertEqual(cfg_paused["setup_at"], "2026-12-23T00:00:00+00:00")
+                self.assertEqual(cfg_paused["created_by_version"], "3.0.0")
+                self.assertEqual(store.check_monitor_health(db_path)["event_count"], 1)
+
+                # 6. `stop` khi đang tắt -> idempotent
+                buf_stop_idem = io.StringIO()
+                with contextlib.redirect_stdout(buf_stop_idem), self.assertRaises(SystemExit) as cm_sti:
+                    monitor_cli.main(["stop"])
+                self.assertEqual(cm_sti.exception.code, 0)
+                self.assertIn("TẠM NGƯNG", buf_stop_idem.getvalue())
+
+                # 7. `start` mặc định [y/N]: Enter / 'n' -> giữ nguyên enabled=False
+                for cancel_ans in ("", "n"):
+                    with (
+                        patch("builtins.input", side_effect=[cancel_ans]),
+                        contextlib.redirect_stdout(io.StringIO()),
+                        self.assertRaises(SystemExit) as cm_sc,
+                    ):
+                        monitor_cli.main(["start"])
+                    self.assertEqual(cm_sc.exception.code, 0)
+                    self.assertFalse(monitor_config.is_monitor_enabled())
+
+                # 8. `start --yes` -> bật lại không hỏi input()
+                with (
+                    patch("builtins.input", side_effect=AssertionError("Không được hỏi khi có --yes")),
+                    contextlib.redirect_stdout(io.StringIO()),
+                    self.assertRaises(SystemExit) as cm_sy,
+                ):
+                    monitor_cli.main(["start", "--yes"])
+                self.assertEqual(cm_sy.exception.code, 0)
+                self.assertTrue(monitor_config.is_monitor_enabled())
+
+                # 9. `stop -y` -> tắt không hỏi input()
+                with (
+                    patch("builtins.input", side_effect=AssertionError("Không được hỏi khi có -y")),
+                    contextlib.redirect_stdout(io.StringIO()),
+                    self.assertRaises(SystemExit) as cm_sty,
+                ):
+                    monitor_cli.main(["stop", "-y"])
+                self.assertEqual(cm_sty.exception.code, 0)
+                self.assertFalse(monitor_config.is_monitor_enabled())
+
+                # 10. DB bị xóa -> `start` từ chối bật lại (ModCLIError) và giữ enabled=False
+                db_path.unlink()
+                with self.assertRaises(ModCLIError):
+                    monitor_cli.main(["start", "-y"])
+                self.assertFalse(monitor_config.is_monitor_enabled())
+
+                # 11. Nếu đang bật mà DB bị xóa -> `stop -y` vẫn cho tạm ngưng an toàn
+                cfg_broken = monitor_config.load_monitor_config()
+                cfg_broken["enabled"] = True
+                monitor_config.save_monitor_config(cfg_broken)
+                with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as cm_brk:
+                    monitor_cli.main(["stop", "-y"])
+                self.assertEqual(cm_brk.exception.code, 0)
+                self.assertFalse(monitor_config.is_monitor_enabled())
 
 
 class TestMonitorAnalyticsAndReports(unittest.TestCase):
@@ -580,6 +709,83 @@ class TestMainMonitorEndToEnd(unittest.TestCase):
             self.assertEqual(events[0]["flags"], ["-k"])
             self.assertEqual(events[0]["exit_code"], 0)
             self.assertEqual(events[0]["status"], "ok")
+
+            # 3. Chạy `mod monitor stop -y` -> lệnh tiếp theo KHÔNG được ghi thêm vào DB
+            proc_stop = subprocess.run(
+                [sys.executable, main_py, "monitor", "stop", "-y"],
+                env=env2,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            self.assertEqual(proc_stop.returncode, 0, msg=proc_stop.stderr + proc_stop.stdout)
+
+            proc_paused = subprocess.run(
+                [sys.executable, main_py, "ls", "-k", "folder"],
+                env=env2,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            self.assertEqual(proc_paused.returncode, 0)
+            time.sleep(0.5)
+            self.assertEqual(len(store.fetch_all_events_for_analytics(db_path)), 1)
+
+            # 4. Khi `enabled: false`, fast-path trong main.py KHÔNG import features.monitor.*
+            probe_code = (
+                f"import sys; sys.path.insert(0, {str(SRC_DIR)!r}); "
+                "import main; "
+                "main._emit_cli_monitor_event(['ls'], info_flag=False, duration_ms=1, exit_code=0, status='ok'); "
+                "assert 'features.monitor.schema' not in sys.modules, 'schema imported while stopped!'; "
+                "assert 'features.monitor.writer' not in sys.modules, 'writer imported while stopped!'; "
+                "print('FAST_PATH_SKIPPED')"
+            )
+            proc_probe = subprocess.run(
+                [sys.executable, "-c", probe_code],
+                env=env2,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            self.assertEqual(proc_probe.returncode, 0, msg=proc_probe.stderr)
+            self.assertIn("FAST_PATH_SKIPPED", proc_probe.stdout)
+
+            # 5. Chạy `mod monitor start -y` -> lệnh tiếp theo ghi log trở lại bình thường
+            proc_start = subprocess.run(
+                [sys.executable, main_py, "monitor", "start", "-y"],
+                env=env2,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            self.assertEqual(proc_start.returncode, 0, msg=proc_start.stderr + proc_start.stdout)
+
+            proc_resumed = subprocess.run(
+                [sys.executable, main_py, "ls", "-k", "folder"],
+                env=env2,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            self.assertEqual(proc_resumed.returncode, 0)
+
+            deadline = time.time() + 5.0
+            resumed_events = []
+            while time.time() < deadline:
+                resumed_events = store.fetch_all_events_for_analytics(db_path)
+                if any(ev["cmd_type"] == "ls" and ev["flags"] == ["-k"] for ev in resumed_events[1:]):
+                    break
+                time.sleep(0.1)
+
+            self.assertTrue(
+                any(ev["cmd_type"] == "ls" and ev["flags"] == ["-k"] for ev in resumed_events[1:]),
+                msg=f"Expected resumed `ls -k` event after monitor start, got: {resumed_events}",
+            )
 
 
 if __name__ == "__main__":

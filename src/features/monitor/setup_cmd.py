@@ -1,5 +1,5 @@
 """
-setup_cmd.py - Logic cho lệnh `mod setup-monitor` (không có action):
+setup_cmd.py - Logic cho lệnh `mod monitor setup`:
 - Chạy lần đầu: giải thích mục đích, cho user chọn thư mục lưu `mod_monitor.db`, khởi tạo & kiểm thử DB rồi kích hoạt monitor.
 - Chạy lần 2 trở đi: kiểm tra tệp monitor còn tồn tại, quyền đọc/ghi và tính toàn vẹn SQLite (kèm menu khôi phục nếu lỗi).
 """
@@ -155,7 +155,7 @@ def _initialize_and_activate(monitor_dir: Path) -> None:
         raise ModCLIError(
             title="Không thể khởi tạo tệp monitor",
             reason=f"Khởi tạo SQLite tại `{db_path}` thất bại: {exc}",
-            suggestion="Kiểm tra lại quyền ghi vào thư mục đã chọn rồi chạy lại `mod setup-monitor`.",
+            suggestion="Kiểm tra lại quyền ghi vào thư mục đã chọn rồi chạy lại `mod monitor setup`.",
         ) from exc
 
     if not health["ok"]:
@@ -234,7 +234,7 @@ def _run_existing_check(cfg: dict) -> None:
             )
         print(f"{GRAY}{'─' * 74}{RESET}")
         if not enabled:
-            print(f"{YELLOW}⚠️  Monitor hiện đang ở trạng thái TẮT.{RESET}")
+            print(f"{YELLOW}⚠️  Monitor hiện đang ở trạng thái TẮT (dùng `mod monitor start` để tiếp tục).{RESET}")
             try:
                 ans = input("Bạn có muốn BẬT lại monitor không? [y/N]: ").strip().lower()
             except (KeyboardInterrupt, EOFError):
@@ -247,7 +247,7 @@ def _run_existing_check(cfg: dict) -> None:
                 sys.exit(0)
         else:
             print(f"{GREEN_BOLD}✅ Tệp monitor còn nguyên vẹn và truy cập bình thường.{RESET}")
-            print(f"{GRAY}💡 Gõ `mod monitor report` (hoặc `--format html`) để xem báo cáo sử dụng.{RESET}\n")
+            print(f"{GRAY}💡 Gõ `mod monitor report` (hoặc `--format html`) để xem báo cáo, hoặc `mod monitor stop` để tạm ngưng.{RESET}\n")
         sys.exit(0)
 
     # Tệp monitor gặp sự cố -> hiển thị nguyên nhân và menu khôi phục
@@ -286,7 +286,7 @@ def _run_existing_check(cfg: dict) -> None:
 def main(argv: list[str] | None = None) -> None:
     raw = sys.argv[1:] if argv is None else list(argv)
     if raw:
-        print(f"{YELLOW}ℹ️  `mod setup-monitor` không nhận action, bỏ qua tham số thừa: {' '.join(raw)}{RESET}")
+        print(f"{YELLOW}ℹ️  `mod monitor setup` không nhận tham số bổ sung, bỏ qua: {' '.join(raw)}{RESET}")
 
     cfg_path = get_monitor_config_path()
     if not cfg_path.is_file():

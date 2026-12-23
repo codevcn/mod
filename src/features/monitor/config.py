@@ -23,7 +23,7 @@ def get_monitor_config_path() -> Path:
 
 
 def get_default_monitor_dir() -> Path:
-    """Thư mục mặc định gợi ý khi người dùng chạy `mod setup-monitor` lần đầu."""
+    """Thư mục mặc định gợi ý khi người dùng chạy `mod monitor setup` lần đầu."""
     return get_user_data_dir() / DEFAULT_MONITOR_SUBDIR
 
 
@@ -71,7 +71,7 @@ def load_enabled_monitor_config() -> dict[str, Any] | None:
 
 
 def is_monitor_enabled() -> bool:
-    """Trả về True chỉ khi user đã chạy `mod setup-monitor` và trạng thái đang bật."""
+    """Trả về True chỉ khi user đã chạy `mod monitor setup` và trạng thái đang bật."""
     return load_enabled_monitor_config() is not None
 
 

@@ -1,5 +1,8 @@
 """
 cli.py - Điều phối các action của `mod monitor`:
+  mod monitor setup
+  mod monitor start [-y | --yes]
+  mod monitor stop [-y | --yes]
   mod monitor file-path
   mod monitor report [--format <txt|md|markdown|html>] [--out <path>]
   mod monitor reset
@@ -32,12 +35,13 @@ if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
 from features.monitor.analytics import build_report_data  # noqa: E402
-from features.monitor.config import get_reports_dir, load_monitor_config  # noqa: E402
+from features.monitor.config import get_reports_dir, load_monitor_config, save_monitor_config  # noqa: E402
 from features.monitor.renderers import normalize_report_format, render_report  # noqa: E402
+from features.monitor import setup_cmd  # noqa: E402
 from features.monitor.store import check_monitor_health, reset_monitor_data  # noqa: E402
 from utils.errors import InvalidActionError, ModCLIError  # noqa: E402
 
-SUPPORTED_ACTIONS = ("file-path", "report", "reset")
+SUPPORTED_ACTIONS = ("file-path", "report", "reset", "setup", "start", "stop")
 _SKIP_NEXT_MONITOR_LOG = False
 
 
@@ -116,6 +120,132 @@ def _fmt_size(num_bytes: int) -> str:
     return f"{num_bytes / (1024 * 1024):.2f} MB"
 
 
+def _parse_confirm_flag(args: list[str], usage: str) -> bool:
+    skip_confirm = False
+    for arg in args:
+        if arg in ("-y", "--yes"):
+            skip_confirm = True
+        else:
+            print(f"{RED}❌ Lỗi: Tham số hoặc cờ không hợp lệ '{arg}'.{RESET}")
+            print(f"{YELLOW}💡 Cú pháp: {usage}{RESET}")
+            sys.exit(1)
+    return skip_confirm
+
+
+def handle_setup(args: list[str]) -> None:
+    setup_cmd.main(args)
+
+
+def handle_stop(args: list[str]) -> None:
+    skip_confirm = _parse_confirm_flag(args, "mod monitor stop [-y | --yes]")
+
+    cfg = load_monitor_config()
+    if cfg is None:
+        raise ModCLIError(
+            title="Monitor chưa được thiết lập",
+            reason="Bạn chưa chạy `mod monitor setup` để tạo tệp `mod_monitor.db`.",
+            suggestion="Hãy chạy `mod monitor setup` trước khi sử dụng `mod monitor stop`.",
+        )
+
+    if not bool(cfg.get("enabled", True)):
+        print(f"\n{YELLOW}ℹ️  Mod CLI Monitor hiện đã ở trạng thái TẠM NGƯNG (enabled: false).{RESET}")
+        print(f"{GRAY}💡 Chạy `mod monitor start` khi bạn muốn tiếp tục lưu lịch sử lệnh.{RESET}\n")
+        sys.exit(0)
+
+    db_path = Path(cfg["db_path"]).resolve()
+    monitor_dir = Path(cfg["monitor_dir"]).resolve()
+    health = check_monitor_health(db_path, verify_write=False)
+
+    if not skip_confirm:
+        print()
+        print(f"{YELLOW}{'=' * 74}{RESET}")
+        print(f"{YELLOW}⏸️  XÁC NHẬN TẠM NGƯNG LƯU LỊCH SỬ MOD CLI MONITOR{RESET}")
+        print(f"{GRAY}{'-' * 74}{RESET}")
+        print(f"  • Tệp dữ liệu       : {db_path}")
+        if health["ok"]:
+            print(f"  • Dữ liệu hiện có   : {health['event_count']} bản ghi lệnh, {health['flag_count']} lượt flag ({_fmt_size(health['file_size_bytes'])})")
+        else:
+            print(f"  • Trạng thái DB     : {YELLOW}Không truy cập được — vẫn có thể tạm ngưng an toàn{RESET}")
+        print("  • Tác động          : Tạm ngưng ghi lịch sử cho mọi lệnh Mod CLI mới.")
+        print(f"  • An toàn dữ liệu   : GIỮ NGUYÊN `mod_monitor.db` và `{get_reports_dir(monitor_dir)}`.")
+        print(f"{YELLOW}{'=' * 74}{RESET}")
+
+        try:
+            confirm = input("Bạn có muốn tạm ngưng lưu lịch sử mọi lệnh Mod CLI không? [y/N]: ").strip().lower()
+        except (KeyboardInterrupt, EOFError):
+            print(f"\n{GRAY}>>> Đã hủy — Mod CLI Monitor vẫn tiếp tục hoạt động.{RESET}\n")
+            sys.exit(0)
+
+        if confirm not in ("y", "yes"):
+            print(f"{GRAY}>>> Đã hủy — Mod CLI Monitor vẫn tiếp tục hoạt động.{RESET}\n")
+            sys.exit(0)
+
+    updated = dict(cfg)
+    updated["enabled"] = False
+    save_monitor_config(updated)
+
+    print(f"\n{YELLOW}⏸️  Đã tạm ngưng Mod CLI Monitor thành công.{RESET}")
+    print(f"   • Dữ liệu đã lưu được giữ nguyên tại: {GRAY}{db_path}{RESET}")
+    print(f"{GRAY}💡 Chạy `mod monitor start` bất cứ lúc nào để tiếp tục lưu lịch sử lệnh.{RESET}\n")
+    sys.exit(0)
+
+
+def handle_start(args: list[str]) -> None:
+    skip_confirm = _parse_confirm_flag(args, "mod monitor start [-y | --yes]")
+
+    cfg = load_monitor_config()
+    if cfg is None:
+        raise ModCLIError(
+            title="Monitor chưa được thiết lập",
+            reason="Bạn chưa chạy `mod monitor setup` để tạo tệp `mod_monitor.db`.",
+            suggestion="Hãy chạy `mod monitor setup` trước khi sử dụng `mod monitor start`.",
+        )
+
+    if bool(cfg.get("enabled", True)):
+        print(f"\n{GREEN_BOLD}ℹ️  Mod CLI Monitor hiện đang HOẠT ĐỘNG (enabled: true).{RESET}")
+        print(f"{GRAY}💡 Chạy `mod monitor stop` nếu bạn muốn tạm ngưng lưu lịch sử lệnh.{RESET}\n")
+        sys.exit(0)
+
+    db_path = Path(cfg["db_path"]).resolve()
+    health = check_monitor_health(db_path, verify_write=True)
+    if not health["ok"]:
+        raise ModCLIError(
+            title="Không thể kích hoạt lại monitor",
+            reason="; ".join(health["errors"]) or f"Tệp `{db_path}` không truy cập được.",
+            suggestion="Chạy `mod monitor setup` để kiểm tra và khôi phục tệp monitor trước khi chạy `mod monitor start`.",
+        )
+
+    if not skip_confirm:
+        print()
+        print(f"{CYAN_BOLD}{'=' * 74}{RESET}")
+        print(f"{CYAN_BOLD}▶️  XÁC NHẬN TIẾP TỤC LƯU LỊCH SỬ MOD CLI MONITOR{RESET}")
+        print(f"{GRAY}{'-' * 74}{RESET}")
+        print(f"  • Tệp dữ liệu       : {db_path} ({_fmt_size(health['file_size_bytes'])})")
+        print(f"  • Dữ liệu hiện có   : {health['event_count']} bản ghi lệnh, {health['flag_count']} lượt flag")
+        print("  • Tác động          : Tiếp tục ghi nền không chặn (non-blocking) cho mọi lệnh Mod CLI.")
+        print("  • Riêng tư          : Chỉ lưu tên `type`, `action` và tên `flag` (không lưu giá trị nhạy cảm).")
+        print(f"{CYAN_BOLD}{'=' * 74}{RESET}")
+
+        try:
+            confirm = input("Bạn có muốn tiếp tục lưu lịch sử mọi lệnh Mod CLI không? [y/N]: ").strip().lower()
+        except (KeyboardInterrupt, EOFError):
+            print(f"\n{GRAY}>>> Đã hủy — Mod CLI Monitor vẫn đang tạm ngưng.{RESET}\n")
+            sys.exit(0)
+
+        if confirm not in ("y", "yes"):
+            print(f"{GRAY}>>> Đã hủy — Mod CLI Monitor vẫn đang tạm ngưng.{RESET}\n")
+            sys.exit(0)
+
+    updated = dict(cfg)
+    updated["enabled"] = True
+    save_monitor_config(updated)
+
+    print(f"\n{GREEN_BOLD}▶️  Đã tiếp tục kích hoạt Mod CLI Monitor thành công!{RESET}")
+    print(f"   • Tệp dữ liệu : {CYAN_BOLD}{db_path}{RESET}")
+    print(f"{GRAY}💡 Chạy `mod monitor stop` bất cứ lúc nào để tạm ngưng lưu lịch sử lệnh.{RESET}\n")
+    sys.exit(0)
+
+
 def handle_reset(args: list[str]) -> None:
     global _SKIP_NEXT_MONITOR_LOG
 
@@ -128,8 +258,8 @@ def handle_reset(args: list[str]) -> None:
     if cfg is None:
         raise ModCLIError(
             title="Monitor chưa được thiết lập",
-            reason="Bạn chưa chạy `mod setup-monitor` để tạo tệp `mod_monitor.db`.",
-            suggestion="Hãy chạy `mod setup-monitor` trước khi sử dụng `mod monitor reset`.",
+            reason="Bạn chưa chạy `mod monitor setup` để tạo tệp `mod_monitor.db`.",
+            suggestion="Hãy chạy `mod monitor setup` trước khi sử dụng `mod monitor reset`.",
         )
 
     db_path = Path(cfg["db_path"]).resolve()
@@ -139,7 +269,7 @@ def handle_reset(args: list[str]) -> None:
         raise ModCLIError(
             title="Không thể truy cập tệp monitor",
             reason="; ".join(health["errors"]) or f"Tệp `{db_path}` không truy cập được.",
-            suggestion="Chạy `mod setup-monitor` để kiểm tra và khôi phục tệp monitor.",
+            suggestion="Chạy `mod monitor setup` để kiểm tra và khôi phục tệp monitor.",
         )
 
     if health["event_count"] == 0 and health["flag_count"] == 0:
@@ -196,15 +326,15 @@ def handle_file_path(args: list[str]) -> None:
     if cfg is None:
         raise ModCLIError(
             title="Monitor chưa được thiết lập",
-            reason="Bạn chưa chạy `mod setup-monitor` để tạo tệp `mod_monitor.db`.",
-            suggestion="Hãy chạy `mod setup-monitor` trước khi tra cứu đường dẫn tệp monitor.",
+            reason="Bạn chưa chạy `mod monitor setup` để tạo tệp `mod_monitor.db`.",
+            suggestion="Hãy chạy `mod monitor setup` trước khi tra cứu đường dẫn tệp monitor.",
         )
 
     db_path = Path(cfg["db_path"]).resolve()
     print(str(db_path))
     if not db_path.is_file():
         print(
-            f"{YELLOW}⚠️  Lưu ý: Tệp monitor hiện chưa tồn tại trên đĩa — chạy `mod setup-monitor` để kiểm tra hoặc khôi phục.{RESET}",
+            f"{YELLOW}⚠️  Lưu ý: Tệp monitor hiện chưa tồn tại trên đĩa — chạy `mod monitor setup` để kiểm tra hoặc khôi phục.{RESET}",
             file=sys.stderr,
         )
     sys.exit(0)
@@ -217,8 +347,8 @@ def handle_report(args: list[str]) -> None:
     if cfg is None:
         raise ModCLIError(
             title="Monitor chưa được thiết lập",
-            reason="Bạn chưa chạy `mod setup-monitor` để chọn thư mục lưu tệp `mod_monitor.db`.",
-            suggestion="Hãy chạy `mod setup-monitor` trước khi sử dụng `mod monitor report`.",
+            reason="Bạn chưa chạy `mod monitor setup` để chọn thư mục lưu tệp `mod_monitor.db`.",
+            suggestion="Hãy chạy `mod monitor setup` trước khi sử dụng `mod monitor report`.",
         )
 
     db_path = Path(cfg["db_path"])
@@ -228,7 +358,7 @@ def handle_report(args: list[str]) -> None:
         raise ModCLIError(
             title="Không thể truy cập tệp monitor",
             reason="; ".join(health["errors"]) or f"Tệp `{db_path}` không truy cập được.",
-            suggestion="Chạy `mod setup-monitor` để kiểm tra và khôi phục tệp monitor.",
+            suggestion="Chạy `mod monitor setup` để kiểm tra và khôi phục tệp monitor.",
         )
 
     # Xác định định dạng xuất
@@ -281,7 +411,13 @@ def main(argv: list[str] | None = None) -> None:
 
     action = raw_args[0].strip().lower()
     remaining = raw_args[1:]
-    if action == "report":
+    if action == "setup":
+        handle_setup(remaining)
+    elif action == "start":
+        handle_start(remaining)
+    elif action == "stop":
+        handle_stop(remaining)
+    elif action == "report":
         handle_report(remaining)
     elif action == "file-path":
         handle_file_path(remaining)

@@ -36,7 +36,6 @@ NO_ACTION_TYPES: frozenset[str] = frozenset(
         "production",
         "publish",
         "seek",
-        "setup-monitor",
         "tunnel",
         "update",
     }

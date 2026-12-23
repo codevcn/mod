@@ -42,8 +42,7 @@ compress          :to compress project into a zip file.
 notify            :to send multi-channel notifications (ntfy, telegram, toast).
 paths             :to print all configured paths in paths.py (supports -k/--key/--keyword).
 setup-config      :interactive wizard & CLI manager for user paths (setup-config.json) and API secrets.
-setup-monitor     :configure and verify SQLite usage monitor (`mod_monitor.db`) for tracking command frequency.
-monitor           :analyze command usage history and generate plain text, Markdown, or HTML reports.
+monitor           :setup, start/stop background tracking, inspect, reset, and report command usage history (`mod_monitor.db`).
 seek              :to search types and actions by keyword with meanings.
 list, ls          :to list all available types and actions (names only, supports -k/--key).
 doctor            :to run environment, dependencies, .env, paths, and registry sync diagnostics.
@@ -437,11 +436,17 @@ production        :to run 'package' and 'publish' sequentially with a single con
                   // Example: mod setup-config set skills_dir "D:/SKILLs" --mkdir
                   // Example: mod setup-config secrets
 
-## setup-monitor:
-   (no action)    :first run explains monitor & asks for a folder to create `mod_monitor.db` (SQLite, non-blocking background logging); subsequent runs check DB health & accessibility.
-                  // Example: mod setup-monitor
-
 ## monitor:
+   setup          :first run explains monitor & asks for a folder to create `mod_monitor.db` (SQLite, non-blocking background logging); subsequent runs check DB health & accessibility.
+                  // Example: mod monitor setup
+   start [-y, --yes]
+                  :resume background command history logging after confirmation (verifies DB health first).
+                  // Example: mod monitor start
+                  // Example: mod monitor start -y
+   stop [-y, --yes]
+                  :pause background command history logging after confirmation (keeps all existing data in `mod_monitor.db` and `reports\`).
+                  // Example: mod monitor stop
+                  // Example: mod monitor stop -y
    file-path      :print the path to the configured `mod_monitor.db` file.
                   // Example: mod monitor file-path
    report [--format <txt|md|markdown|html>] [--out <path>]

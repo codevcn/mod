@@ -68,7 +68,6 @@ MOD_TYPE_DEV = "dev"
 MOD_TYPE_AROIDKEEP = "aroidkeep"
 MOD_TYPE_PATHS = "paths"
 MOD_TYPE_SETUP_CONFIG = "setup-config"
-MOD_TYPE_SETUP_MONITOR = "setup-monitor"
 MOD_TYPE_MONITOR = "monitor"
 MOD_TYPE_PROMPT = "prompt"
 MOD_TYPE_KEEP = "keep"
@@ -220,6 +219,9 @@ MOD_PROMPT_SEEK = "seek"
 MOD_MONITOR_FILE_PATH = "file-path"
 MOD_MONITOR_REPORT = "report"
 MOD_MONITOR_RESET = "reset"
+MOD_MONITOR_SETUP = "setup"
+MOD_MONITOR_START = "start"
+MOD_MONITOR_STOP = "stop"
 
 
 
@@ -627,10 +629,6 @@ def cmd_setup_config(args: list[str]):
     sys.exit(run_feature("setup_config_cli", args, refresh_paths_after=True))
 
 
-def cmd_setup_monitor(args: list[str]):
-    sys.exit(run_feature("monitor_setup", args))
-
-
 def cmd_monitor(action: str, remaining_args: list[str]):
     sys.exit(run_feature("monitor_cli", [action, *remaining_args]))
 
@@ -837,10 +835,15 @@ def dispatch_command(
         cmd_paths(feature_args[1:])
     elif type_included == MOD_TYPE_SETUP_CONFIG:
         cmd_setup_config(feature_args[1:])
-    elif type_included == MOD_TYPE_SETUP_MONITOR:
-        cmd_setup_monitor(feature_args[1:])
     elif type_included == MOD_TYPE_MONITOR:
-        valid_actions = [MOD_MONITOR_FILE_PATH, MOD_MONITOR_REPORT, MOD_MONITOR_RESET]
+        valid_actions = [
+            MOD_MONITOR_FILE_PATH,
+            MOD_MONITOR_REPORT,
+            MOD_MONITOR_RESET,
+            MOD_MONITOR_SETUP,
+            MOD_MONITOR_START,
+            MOD_MONITOR_STOP,
+        ]
         if action_included is None:
             raise MissingActionError(type_included, valid_actions)
         clean_act = action_included.lower()
@@ -1213,6 +1216,24 @@ def _should_skip_monitor_log() -> bool:
     return False
 
 
+def _is_monitor_enabled_fast() -> bool:
+    """Fast-path: kiểm tra tệp monitor-config.json và cờ `enabled` trước khi import module monitor."""
+    cfg_path = get_user_data_dir() / "monitor-config.json"
+    if not cfg_path.is_file():
+        return False
+    try:
+        import json
+
+        data = json.loads(cfg_path.read_text(encoding="utf-8", errors="replace"))
+        if not isinstance(data, dict):
+            return False
+        if not str(data.get("db_path") or "").strip():
+            return False
+        return bool(data.get("enabled", True))
+    except Exception:
+        return False
+
+
 def _emit_cli_monitor_event(
     raw_args: list[str],
     *,
@@ -1221,11 +1242,11 @@ def _emit_cli_monitor_event(
     exit_code: int,
     status: str,
 ) -> None:
-    """Fast-path: kiểm tra tệp monitor-config.json trước khi import module monitor."""
+    """Fast-path: bỏ qua ngay nếu chưa cấu hình hoặc `enabled` đang tắt."""
     try:
         if _should_skip_monitor_log():
             return
-        if not (get_user_data_dir() / "monitor-config.json").is_file():
+        if not _is_monitor_enabled_fast():
             return
         from features.monitor.schema import build_monitor_event
         from features.monitor.writer import enqueue_event_nonblocking
@@ -1244,50 +1265,58 @@ def _emit_cli_monitor_event(
 
 
 def _run_repl_with_monitor() -> None:
-    """Chạy REPL với 1 thread Queue ghi nền dùng chung nếu monitor đã kích hoạt."""
+    """Chạy REPL với kiểm tra động trạng thái monitor và lazy-init 1 thread Queue ghi nền."""
     repl_writer = None
-    monitor_cb = None
-    try:
-        if (get_user_data_dir() / "monitor-config.json").is_file():
-            from features.monitor.schema import build_monitor_event
+
+    def _ensure_repl_writer():
+        nonlocal repl_writer
+        if repl_writer is None:
             from features.monitor.writer import ReplMonitorWriter
 
             repl_writer = ReplMonitorWriter()
-            repl_writer.submit(
+        return repl_writer
+
+    def _on_repl_cmd(cmd_args: list[str], cmd_info: bool, dur_ms: int, code: int, st: str) -> None:
+        try:
+            if _should_skip_monitor_log() or not _is_monitor_enabled_fast():
+                return
+            from features.monitor.schema import build_monitor_event
+
+            _ensure_repl_writer().submit(
+                build_monitor_event(
+                    cmd_args,
+                    info_flag=cmd_info,
+                    invocation_mode="repl",
+                    duration_ms=dur_ms,
+                    exit_code=code,
+                    status=st,
+                )
+            )
+        except Exception:
+            pass
+
+    if _is_monitor_enabled_fast():
+        try:
+            from features.monitor.schema import build_monitor_event
+
+            _ensure_repl_writer().submit(
                 build_monitor_event([], info_flag=False, invocation_mode="repl", duration_ms=0, exit_code=0, status="ok")
             )
-
-            def _on_repl_cmd(cmd_args: list[str], cmd_info: bool, dur_ms: int, code: int, st: str) -> None:
-                if _should_skip_monitor_log():
-                    return
-                repl_writer.submit(
-                    build_monitor_event(
-                        cmd_args,
-                        info_flag=cmd_info,
-                        invocation_mode="repl",
-                        duration_ms=dur_ms,
-                        exit_code=code,
-                        status=st,
-                    )
-                )
-
-            monitor_cb = _on_repl_cmd
-    except Exception:
-        repl_writer = None
-        monitor_cb = None
+        except Exception:
+            pass
 
     def _repl_dispatch(cmd_feature_args: list[str], cmd_info_flag: bool) -> None:
         if (
             repl_writer is not None
             and len(cmd_feature_args) >= 2
             and cmd_feature_args[0].lower() == MOD_TYPE_MONITOR
-            and cmd_feature_args[1].lower() == MOD_MONITOR_RESET
+            and cmd_feature_args[1].lower() in (MOD_MONITOR_RESET, MOD_MONITOR_STOP)
         ):
             repl_writer.flush(timeout_sec=2.0)
         dispatch_command(cmd_feature_args, cmd_info_flag)
 
     try:
-        run_interactive_session(_repl_dispatch, print_help, print_version, monitor_callback=monitor_cb)
+        run_interactive_session(_repl_dispatch, print_help, print_version, monitor_callback=_on_repl_cmd)
     finally:
         if repl_writer is not None:
             repl_writer.close()
