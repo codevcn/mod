@@ -1,3 +1,4 @@
+import re
 import sys
 import os
 import argparse
@@ -154,6 +155,57 @@ def render_global_overview(data: dict):
     print()
 
 
+def _extract_bracket_subcommands(sub_cmd_without_mod: list[str]) -> set[str]:
+    """
+    Trích xuất các subcommand liệt kê trong ngoặc `[a|b <arg>|c]` ngay sau `<type>`.
+    Ví dụ: `setup-config [show|set <k> <v>|unset]` -> `{"show", "set", "unset"}`.
+    """
+    if len(sub_cmd_without_mod) < 2:
+        return set()
+    tail = " ".join(sub_cmd_without_mod[1:]).strip()
+    if not tail.startswith("["):
+        return set()
+
+    depth = 0
+    end_idx = -1
+    for i, ch in enumerate(tail):
+        if ch == "[":
+            depth += 1
+        elif ch == "]":
+            depth -= 1
+            if depth == 0:
+                end_idx = i
+                break
+    if end_idx <= 1:
+        return set()
+
+    inner = tail[1:end_idx]
+    branches: list[str] = []
+    cur: list[str] = []
+    b_depth = 0
+    for ch in inner:
+        if ch in "[<(":
+            b_depth += 1
+        elif ch in "]>)":
+            b_depth = max(0, b_depth - 1)
+        if ch == "|" and b_depth == 0:
+            branches.append("".join(cur).strip())
+            cur = []
+        else:
+            cur.append(ch)
+    if cur:
+        branches.append("".join(cur).strip())
+
+    names: set[str] = set()
+    for br in branches:
+        if not br:
+            continue
+        first = br.split()[0].strip()
+        if first and not first.startswith(("<", "[", "-")):
+            names.add(first.lower())
+    return names
+
+
 def is_command_match(command_str: str, cmd_type: str, cmd_action: str | None) -> bool:
     """
     Kiểm tra xem command_str (có thể chứa alias '|') có khớp với cmd_type và cmd_action không.
@@ -181,8 +233,10 @@ def is_command_match(command_str: str, cmd_type: str, cmd_action: str | None) ->
         if cmd_action:
             if yaml_type == cmd_type and yaml_action == cmd_action:
                 return True
-            # Khớp chuỗi alias chính xác
-            if f"mod {cmd_type} {cmd_action}" in sub_cmd:
+            if yaml_type == cmd_type and cmd_action.lower() in _extract_bracket_subcommands(tokens):
+                return True
+            # Khớp chuỗi alias chính xác theo ranh giới từ
+            if re.search(rf"(?<!\S)mod\s+{re.escape(cmd_type)}\s+{re.escape(cmd_action)}(?!\S)", sub_cmd):
                 return True
         else:
             if yaml_type == cmd_type and yaml_action is None:
@@ -220,6 +274,11 @@ ACTION_ALIASES = {
     ("open", "source-file"): "src-files",
     ("open", "source-files"): "src-files",
     ("open", "src-file"): "src-files",
+    ("setup-config", "env"): "secrets",
+    ("setup-config", "list"): "show",
+    ("setup-config", "ls"): "show",
+    ("setup-config", "paths"): "path",
+    ("setup-config", "secret"): "secrets",
     ("skill", "commit"): "git-commit",
     ("skill", "list-prj"): "list-project",
     ("skill", "ls"): "list",
@@ -344,6 +403,14 @@ def print_feature_description(cmd_type: str | None, action: str | None):
             sys.exit(0)
 
         valid_actions = filter_actions_for_profile(cmd_type, TYPE_ACTION_MAP.get(cmd_type, []))
+        if action in valid_actions:
+            handle_cli_error(
+                ModCLIError(
+                    title=f"Chưa có tài liệu riêng cho 'mod {cmd_type} {action}'",
+                    reason=f"Action `{action}` có trong nhóm `{cmd_type}` nhưng chưa được tách mục mô tả riêng trong `app_features.yml`.",
+                    suggestion=f"Chạy `mod {cmd_type} --info` để xem tài liệu tổng quan của nhóm `{cmd_type}`.",
+                )
+            )
         handle_cli_error(InvalidActionError(cmd_type, action, valid_actions))
 
     except Exception as e:

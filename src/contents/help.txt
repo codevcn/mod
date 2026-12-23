@@ -36,6 +36,7 @@ tunnel            :to run cloudflare tunnel wrapper.
 proxy             :to test and check proxies.
 mcp               :to run MCP related tools.
 skill             :to run SKILL related tools.
+prompt            :to list, search, add, open, edit, and copy prompts from prompts library.
 toast             :to send Windows desktop toast notification.
 compress          :to compress project into a zip file.
 notify            :to send multi-channel notifications (ntfy, telegram, toast).
@@ -56,7 +57,6 @@ production        :to run 'package' and 'publish' sequentially with a single con
    -c, --code     :open mod files in IDE.
    ws             :open working workspaces folder in File Explorer.
    env            :open Environment Variables panel.
-   proms          :open Prompts folder (Template Replacer Extension) in File Explorer.
    appdata        :open mod AppData folder in File Explorer.
    mcp            :open MCP servers folder in File Explorer.
    skills         :open AI Skills folder in File Explorer.
@@ -87,7 +87,6 @@ production        :to run 'package' and 'publish' sequentially with a single con
    py             :open testing python folder in vscode.
    ext            :open extensions folder in vscode.
 ## edit:
-   proms          :edit prompts in prompts folder in notepad (Template Replacer Extension).
    to             :edit to command in notepad (Template Replacer Extension).
    note           :edit useful commands in notepad.
    ssh, ssh-conf  :edit SSH config file (~/.ssh/config) in notepad.
@@ -328,6 +327,33 @@ production        :to run 'package' and 'publish' sequentially with a single con
                   // Example: mod skill add "D:/Downloads/cool-skills.zip"
                   // Example: mod skill add "D:/Downloads/my-skill" --category outside-skill
                   // Example: mod skill add "D:/Downloads/bundle.rar" --category outside
+
+## prompt:
+   ls, list [--key | -k <keyword>]
+                  :list all prompts (full title + content preview), optionally filtered by keyword in title or content.
+                  // Example: mod prompt ls
+                  // Example: mod prompt list -k tiktok
+   print [--key | -k <keyword>]
+                  :show an indexed interactive menu (optionally filtered by keyword) and print full title + full content of selected index.
+                  // Example: mod prompt print
+                  // Example: mod prompt print -k tiktok
+   seek <keyword> :search prompts containing keyword (case-insensitive) in title or content.
+                  // Example: mod prompt seek "lyrics"
+   add            :interactively add a new prompt (supports multi-line content; type `/end` on its own line to save, `/quit` or Ctrl+C to cancel).
+                  // Example: mod prompt add
+   open           :open Prompts folder (Template Replacer Extension) in File Explorer (replaces `mod open prompts`).
+                  // Example: mod prompt open
+   edit [--inline [-k <keyword>]]
+                  :run `edit-prompts.cmd` or open `prompts.txt` in Notepad; with `--inline`, interactively select a prompt and replace its content inline.
+                  // Example: mod prompt edit
+                  // Example: mod prompt edit --inline
+   copy [prompt_title] [--key | -k <keyword>] [--value | --place <text>]
+                  :interactive numbered menu to copy prompt content to clipboard by index or exact title (case-insensitive).
+                  :With `--value` / `--place`, replaces `{{ ... }}` placeholders in the copied content with `<text>`.
+                  :If `[prompt_title]` matches 1 title (case-insensitive), copies immediately; if >1 titles match, opens filtered `--key` copy menu.
+                  // Example: mod prompt copy
+                  // Example: mod prompt copy "Giới thiệu công nghệ" --value "Docker"
+                  // Example: mod prompt copy --key "ảnh" --place "16:9"
 
 ## toast:
    <title> [msg...] [--audio <path>]

@@ -9,7 +9,6 @@ from configs.paths import (
     SRC_FOLDER,
     FEATURES_FOLDER,
     CONTENTS_FOLDER,
-    TEMPLATE_REPLACER_FOLDER,
     VSCODE_WORKSPACES_FOLDER,
     APPDATA_FOLDER,
     LOCAL_ABSOLUTE_FOLDER_PATH,
@@ -68,6 +67,7 @@ MOD_TYPE_DEV = "dev"
 MOD_TYPE_AROIDKEEP = "aroidkeep"
 MOD_TYPE_PATHS = "paths"
 MOD_TYPE_SETUP_CONFIG = "setup-config"
+MOD_TYPE_PROMPT = "prompt"
 MOD_TYPE_KEEP = "keep"
 MOD_TYPE_LOCK_KEYBOARD = "lock-keyboard"
 MOD_TYPE_FIND = "find"
@@ -121,7 +121,6 @@ MOD_OPEN_CODEX_SKILLS = "codex-skills"
 MOD_OPEN_ENV = "env"
 MOD_OPEN_FILE = "file"
 MOD_OPEN_MCP = "mcp"
-MOD_OPEN_PROMPTS_FOLDER = "proms"
 MOD_OPEN_SKILLS = "skills"
 MOD_OPEN_SRC_FILES = "src-files"
 MOD_OPEN_SSH_CONF = "ssh-conf"
@@ -157,7 +156,6 @@ MOD_FOLDER_DLD_PATH = "dld-path"
 MOD_FOLDER_MERGE = "merge"
 MOD_FOLDER_TREE = "tree"
 # edit
-MOD_EDIT_PROMPTS = "proms"
 MOD_EDIT_TO_COMMAND = "to"
 MOD_EDIT_NOTE = "note"
 MOD_EDIT_SSH = "ssh"
@@ -205,6 +203,15 @@ MOD_COMPRESS_INIT_IGNORE = "init-ignore"
 # find
 MOD_FIND_FILE = "file"
 MOD_FIND_FOLDER = "folder"
+# prompt
+MOD_PROMPT_ADD = "add"
+MOD_PROMPT_COPY = "copy"
+MOD_PROMPT_EDIT = "edit"
+MOD_PROMPT_LIST = "list"
+MOD_PROMPT_LS = "ls"
+MOD_PROMPT_OPEN = "open"
+MOD_PROMPT_PRINT = "print"
+MOD_PROMPT_SEEK = "seek"
 
 
 
@@ -215,8 +222,6 @@ MOD_ROOT_FOLDER = PROJECT_ROOT
 MOD_FEATURES_FOLDER_PATH = FEATURES_FOLDER
 MOD_SYSTEM_FEATURES_FOLDER_PATH = str(Path(MOD_FEATURES_FOLDER_PATH) / "system")
 MOD_CONTENT_FOLDER_PATH = CONTENTS_FOLDER
-
-TEMPLATE_REPLACER_FOLDER_PATH = TEMPLATE_REPLACER_FOLDER
 
 # --- Functions ---
 
@@ -349,10 +354,6 @@ def open_codex_skills_folder():
 
 def open_claude_skills_folder():
     open_in_file_explorer(CLAUDE_SKILLS_PATH)
-
-
-def open_prompts_folder():
-    open_in_file_explorer(f"{TEMPLATE_REPLACER_FOLDER_PATH}/Prompts")
 
 
 def open_vscode_workspaces_in_system_folder():
@@ -497,20 +498,6 @@ def merge_folders(remaining_args: list[str]):
     sys.exit(run_feature("merge_folders", remaining_args))
 
 
-def edit_prompts():
-    if not TEMPLATE_REPLACER_FOLDER_PATH or not str(TEMPLATE_REPLACER_FOLDER_PATH).strip():
-        raise ModCLIError(
-            title="Chưa cấu hình Template Replacer",
-            reason="Khóa `template_replacer_dir` (`TEMPLATE_REPLACER_FOLDER`) chưa được thiết lập.",
-            suggestion="Chạy `mod setup-config` để thiết lập đường dẫn cần dùng.",
-        )
-    subprocess.run(
-        [f"{TEMPLATE_REPLACER_FOLDER_PATH}/edit-prompts.cmd"],
-        shell=True,
-    )
-    sys.exit(0)
-
-
 def rename_files(remaining_args: list[str]):
     sys.exit(run_feature("rename_files", remaining_args))
 
@@ -628,6 +615,10 @@ def cmd_setup_config(args: list[str]):
     sys.exit(run_feature("setup_config_cli", args, refresh_paths_after=True))
 
 
+def cmd_prompt(action: str, remaining_args: list[str]):
+    sys.exit(run_feature("prompt_cli", [action, *remaining_args]))
+
+
 def cmd_seek(args: list[str]):
     sys.exit(run_feature("seek_features", args))
 
@@ -739,14 +730,11 @@ def dispatch_command(
             MOD_EDIT_CLAUDE_MCP_CONF,
             MOD_EDIT_CODEX_MCP_CONF,
             MOD_EDIT_NOTE,
-            MOD_EDIT_PROMPTS,
             MOD_EDIT_SSH,
             MOD_EDIT_SSH_CONF,
             MOD_EDIT_TO_COMMAND,
         ]
-        if action_included == MOD_EDIT_PROMPTS:
-            edit_prompts()
-        elif action_included == MOD_EDIT_TO_COMMAND:
+        if action_included == MOD_EDIT_TO_COMMAND:
             edit_to_command()
         elif action_included == MOD_EDIT_NOTE:
             edit_useful_commands()
@@ -829,6 +817,23 @@ def dispatch_command(
         cmd_paths(feature_args[1:])
     elif type_included == MOD_TYPE_SETUP_CONFIG:
         cmd_setup_config(feature_args[1:])
+    elif type_included == MOD_TYPE_PROMPT:
+        valid_actions = [
+            MOD_PROMPT_ADD,
+            MOD_PROMPT_COPY,
+            MOD_PROMPT_EDIT,
+            MOD_PROMPT_LIST,
+            MOD_PROMPT_LS,
+            MOD_PROMPT_OPEN,
+            MOD_PROMPT_PRINT,
+            MOD_PROMPT_SEEK,
+        ]
+        if action_included is None:
+            raise MissingActionError(type_included, valid_actions)
+        clean_act = action_included.lower()
+        if clean_act not in valid_actions:
+            raise InvalidActionError(type_included, action_included, valid_actions)
+        cmd_prompt(clean_act, remaining_args)
     elif type_included == MOD_TYPE_KEEP:
         keep_screen()
     elif type_included == MOD_TYPE_LOCK_KEYBOARD:
@@ -1031,7 +1036,6 @@ def dispatch_command(
             MOD_OPEN_ENV,
             MOD_OPEN_FILE,
             MOD_OPEN_MCP,
-            MOD_OPEN_PROMPTS_FOLDER,
             MOD_OPEN_SKILLS,
             MOD_OPEN_SRC_FILES,
             MOD_OPEN_SSH_CONF,
@@ -1071,8 +1075,6 @@ def dispatch_command(
             open_target_file(remaining_args)
         elif clean_action == MOD_OPEN_VSCODE_WORKSPACE:
             open_vscode_workspaces_in_system_folder()
-        elif clean_action == MOD_OPEN_PROMPTS_FOLDER:
-            open_prompts_folder()
         elif clean_action == MOD_OPEN_APPDATA:
             open_appdata_folder()
         elif clean_action in (MOD_OPEN_MCP, "mcps"):

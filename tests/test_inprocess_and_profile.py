@@ -8,7 +8,7 @@ import sys
 import tempfile
 import types
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(SRC_DIR) not in sys.path:
@@ -181,6 +181,42 @@ class TestPackagedVisibilityAndGuards(unittest.TestCase):
             self.assertEqual(rc_info, 0)
             self.assertIn("compress folder", out_buf3.getvalue())
 
+    def test_all_type_action_map_entries_resolve_in_info(self):
+        with patch.dict(os.environ, {"MOD_PACKAGED_MODE": "0"}):
+            for cmd_type, actions in interactive_cli.TYPE_ACTION_MAP.items():
+                if not actions:
+                    continue
+                for act in actions:
+                    buf = io.StringIO()
+                    with contextlib.redirect_stdout(buf):
+                        rc = inprocess.run_inprocess(
+                            lambda t=cmd_type, a=act: pfd.print_feature_description(t, a),
+                            "info",
+                        )
+                    self.assertEqual(
+                        rc,
+                        0,
+                        msg=f"mod {cmd_type} {act} --info thất bại (rc={rc}): {buf.getvalue()}",
+                    )
+
+            buf_set = io.StringIO()
+            with contextlib.redirect_stdout(buf_set):
+                rc_set = inprocess.run_inprocess(
+                    lambda: mod_main.dispatch_command(["setup-config", "set"], info_flag=True),
+                    "mod",
+                )
+            self.assertEqual(rc_set, 0)
+            self.assertIn("--mkdir", buf_set.getvalue())
+
+            self.assertNotIn("prompts", interactive_cli.TYPE_ACTION_MAP["open"])
+            self.assertNotIn("prompts", interactive_cli.TYPE_ACTION_MAP["edit"])
+            self.assertNotIn("proms", interactive_cli.TYPE_ACTION_MAP["open"])
+            self.assertNotIn("proms", interactive_cli.TYPE_ACTION_MAP["edit"])
+            self.assertEqual(
+                interactive_cli.TYPE_ACTION_MAP["prompt"],
+                ["add", "copy", "edit", "list", "ls", "open", "print", "seek"],
+            )
+
 
 class TestLockKeyboardFrozenWorkerSpawn(unittest.TestCase):
     def test_spawn_detached_worker_uses_modw_when_present_in_frozen_mode(self):
@@ -212,6 +248,58 @@ class TestLockKeyboardFrozenWorkerSpawn(unittest.TestCase):
                 mock_popen.assert_called_once()
                 cmd = mock_popen.call_args.args[0]
                 self.assertEqual(cmd, [str(mod_exe.resolve()), "--internal-lock-worker", "--timeout", "456"])
+
+
+class TestPromptsActions(unittest.TestCase):
+    def test_old_open_and_edit_prompts_are_removed_and_prompt_requires_valid_action(self):
+        with self.assertRaises(InvalidActionError):
+            mod_main.dispatch_command(["open", "prompts"])
+        with self.assertRaises(InvalidActionError):
+            mod_main.dispatch_command(["edit", "prompts"])
+        with self.assertRaises(MissingActionError):
+            mod_main.dispatch_command(["prompt"])
+        with self.assertRaises(InvalidActionError):
+            mod_main.dispatch_command(["prompt", "nonexistent"])
+
+    def test_prompt_edit_runs_cmd_or_falls_back_to_notepad(self):
+        from features import prompt_cli
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            # 1. Không có edit-prompts.cmd nhưng có prompts/prompts.txt -> mở Notepad trên prompts.txt
+            prompts_dir = base / "prompts"
+            prompts_dir.mkdir()
+            prompts_txt = prompts_dir / "prompts.txt"
+            prompts_txt.write_text("@@@ Demo\nhello prompts\n", encoding="utf-8")
+
+            buf = io.StringIO()
+            with (
+                patch.object(prompt_cli, "TEMPLATE_REPLACER_FOLDER", str(base)),
+                patch.object(prompt_cli.subprocess, "Popen") as mock_popen,
+                contextlib.redirect_stdout(buf),
+            ):
+                with self.assertRaises(SystemExit) as cm:
+                    prompt_cli.main(["edit"])
+                self.assertEqual(cm.exception.code, 0)
+            mock_popen.assert_called_once_with(["notepad.exe", str(prompts_txt.resolve())])
+
+            # 2. Có edit-prompts.cmd -> ưu tiên chạy edit-prompts.cmd
+            cmd_file = base / "edit-prompts.cmd"
+            cmd_file.write_text("@echo off\n", encoding="utf-8")
+            with (
+                patch.object(prompt_cli, "TEMPLATE_REPLACER_FOLDER", str(base)),
+                patch.object(prompt_cli.subprocess, "run", return_value=Mock(returncode=0)) as mock_run,
+                contextlib.redirect_stdout(buf),
+            ):
+                with self.assertRaises(SystemExit) as cm2:
+                    prompt_cli.main(["edit"])
+                self.assertEqual(cm2.exception.code, 0)
+            mock_run.assert_called_once_with([str(cmd_file.resolve())], cwd=str(base.resolve()), shell=True)
+
+            # 3. Thư mục không tồn tại -> raise ModCLIError rõ ràng thay vì lỗi cmd.exe
+            with patch.object(prompt_cli, "TEMPLATE_REPLACER_FOLDER", str(base / "missing")):
+                with self.assertRaises(prompt_cli.ModCLIError):
+                    prompt_cli.main(["edit"])
 
 
 if __name__ == "__main__":

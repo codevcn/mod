@@ -156,6 +156,10 @@ def _load_print_useful_commands() -> Callable:
     from features import print_useful_commands
     return print_useful_commands.print_useful_commands
 
+def _load_prompt_cli() -> Callable:
+    from features import prompt_cli
+    return prompt_cli.main
+
 def _load_rename_files() -> Callable:
     from features import rename_files
     return rename_files.main
@@ -281,6 +285,7 @@ FEATURE_LOADERS: dict[str, Callable[[], Callable]] = {
     "print_pc_power": _load_print_pc_power,
     "print_useful_commands": _load_print_useful_commands,
     "production_cmd": _load_production_cmd,
+    "prompt_cli": _load_prompt_cli,
     "publish_cmd": _load_publish_cmd,
     "rename_files": _load_rename_files,
     "seek_features": _load_seek_features,

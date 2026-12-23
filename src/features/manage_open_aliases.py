@@ -38,7 +38,6 @@ RESERVED_ALIASES = {
     "aliases",
     "ws",
     "env",
-    "proms",
     "appdata",
     "mcp",
     "mcps",
