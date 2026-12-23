@@ -1,8 +1,9 @@
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
-from configs.app_paths import resolve_note_file_path
+from configs.app_paths import get_user_data_dir, resolve_note_file_path
 from configs.build_profile import filter_actions_for_profile, is_packaged_mode
 from configs.paths import (
     PROJECT_ROOT,
@@ -67,6 +68,8 @@ MOD_TYPE_DEV = "dev"
 MOD_TYPE_AROIDKEEP = "aroidkeep"
 MOD_TYPE_PATHS = "paths"
 MOD_TYPE_SETUP_CONFIG = "setup-config"
+MOD_TYPE_SETUP_MONITOR = "setup-monitor"
+MOD_TYPE_MONITOR = "monitor"
 MOD_TYPE_PROMPT = "prompt"
 MOD_TYPE_KEEP = "keep"
 MOD_TYPE_LOCK_KEYBOARD = "lock-keyboard"
@@ -212,6 +215,10 @@ MOD_PROMPT_LS = "ls"
 MOD_PROMPT_OPEN = "open"
 MOD_PROMPT_PRINT = "print"
 MOD_PROMPT_SEEK = "seek"
+# monitor
+MOD_MONITOR_FILE_PATH = "file-path"
+MOD_MONITOR_REPORT = "report"
+MOD_MONITOR_RESET = "reset"
 
 
 
@@ -615,6 +622,14 @@ def cmd_setup_config(args: list[str]):
     sys.exit(run_feature("setup_config_cli", args, refresh_paths_after=True))
 
 
+def cmd_setup_monitor(args: list[str]):
+    sys.exit(run_feature("monitor_setup", args))
+
+
+def cmd_monitor(action: str, remaining_args: list[str]):
+    sys.exit(run_feature("monitor_cli", [action, *remaining_args]))
+
+
 def cmd_prompt(action: str, remaining_args: list[str]):
     sys.exit(run_feature("prompt_cli", [action, *remaining_args]))
 
@@ -817,6 +832,16 @@ def dispatch_command(
         cmd_paths(feature_args[1:])
     elif type_included == MOD_TYPE_SETUP_CONFIG:
         cmd_setup_config(feature_args[1:])
+    elif type_included == MOD_TYPE_SETUP_MONITOR:
+        cmd_setup_monitor(feature_args[1:])
+    elif type_included == MOD_TYPE_MONITOR:
+        valid_actions = [MOD_MONITOR_FILE_PATH, MOD_MONITOR_REPORT, MOD_MONITOR_RESET]
+        if action_included is None:
+            raise MissingActionError(type_included, valid_actions)
+        clean_act = action_included.lower()
+        if clean_act not in valid_actions:
+            raise InvalidActionError(type_included, action_included, valid_actions)
+        cmd_monitor(clean_act, remaining_args)
     elif type_included == MOD_TYPE_PROMPT:
         valid_actions = [
             MOD_PROMPT_ADD,
@@ -1169,16 +1194,116 @@ def dispatch_command(
         raise InvalidTypeError(type_included)
 
 
+def _should_skip_monitor_log() -> bool:
+    """Kiểm tra cờ bỏ qua log (vd sau `mod monitor reset`) mà không import thừa module."""
+    mon_cli = sys.modules.get("features.monitor.cli")
+    if mon_cli is not None and hasattr(mon_cli, "consume_skip_monitor_log"):
+        try:
+            return bool(mon_cli.consume_skip_monitor_log())
+        except Exception:
+            return False
+    return False
+
+
+def _emit_cli_monitor_event(
+    raw_args: list[str],
+    *,
+    info_flag: bool,
+    duration_ms: int,
+    exit_code: int,
+    status: str,
+) -> None:
+    """Fast-path: kiểm tra tệp monitor-config.json trước khi import module monitor."""
+    try:
+        if _should_skip_monitor_log():
+            return
+        if not (get_user_data_dir() / "monitor-config.json").is_file():
+            return
+        from features.monitor.schema import build_monitor_event
+        from features.monitor.writer import enqueue_event_nonblocking
+
+        ev = build_monitor_event(
+            raw_args,
+            info_flag=info_flag,
+            invocation_mode="cli",
+            duration_ms=duration_ms,
+            exit_code=exit_code,
+            status=status,
+        )
+        enqueue_event_nonblocking(ev)
+    except Exception:
+        pass
+
+
+def _run_repl_with_monitor() -> None:
+    """Chạy REPL với 1 thread Queue ghi nền dùng chung nếu monitor đã kích hoạt."""
+    repl_writer = None
+    monitor_cb = None
+    try:
+        if (get_user_data_dir() / "monitor-config.json").is_file():
+            from features.monitor.schema import build_monitor_event
+            from features.monitor.writer import ReplMonitorWriter
+
+            repl_writer = ReplMonitorWriter()
+            repl_writer.submit(
+                build_monitor_event([], info_flag=False, invocation_mode="repl", duration_ms=0, exit_code=0, status="ok")
+            )
+
+            def _on_repl_cmd(cmd_args: list[str], cmd_info: bool, dur_ms: int, code: int, st: str) -> None:
+                if _should_skip_monitor_log():
+                    return
+                repl_writer.submit(
+                    build_monitor_event(
+                        cmd_args,
+                        info_flag=cmd_info,
+                        invocation_mode="repl",
+                        duration_ms=dur_ms,
+                        exit_code=code,
+                        status=st,
+                    )
+                )
+
+            monitor_cb = _on_repl_cmd
+    except Exception:
+        repl_writer = None
+        monitor_cb = None
+
+    def _repl_dispatch(cmd_feature_args: list[str], cmd_info_flag: bool) -> None:
+        if (
+            repl_writer is not None
+            and len(cmd_feature_args) >= 2
+            and cmd_feature_args[0].lower() == MOD_TYPE_MONITOR
+            and cmd_feature_args[1].lower() == MOD_MONITOR_RESET
+        ):
+            repl_writer.flush(timeout_sec=2.0)
+        dispatch_command(cmd_feature_args, cmd_info_flag)
+
+    try:
+        run_interactive_session(_repl_dispatch, print_help, print_version, monitor_callback=monitor_cb)
+    finally:
+        if repl_writer is not None:
+            repl_writer.close()
+
+
 # --- Main ---
 
 if __name__ == "__main__":
+    raw_args = sys.argv[1:]
+
+    # --- Worker nội bộ chạy nền cho lock-keyboard & monitor (tránh tự ghi đệ quy) ---
+    if raw_args and raw_args[0] == "--internal-lock-worker":
+        sys.exit(run_feature("lock_keyboard", ["--worker", *raw_args[1:]]))
+    if raw_args and raw_args[0] == "--internal-monitor-log":
+        from features.monitor.writer import main as _monitor_worker_main
+        sys.exit(_monitor_worker_main(raw_args))
+
+    _mon_start_ns = time.perf_counter_ns()
+    _mon_info_flag = False
+    _mon_exit_code = 0
+    _mon_status = "ok"
+    _mon_should_record = True
+
     try:
-        raw_args = sys.argv[1:]
-
-        # --- Worker nội bộ chạy nền cho lock-keyboard (khi đóng gói PyInstaller --onedir) ---
-        if raw_args and raw_args[0] == "--internal-lock-worker":
-            sys.exit(run_feature("lock_keyboard", ["--worker", *raw_args[1:]]))
-
         # --- Help toàn cục khi đứng một mình: mod -h | mod --help ---
         if len(raw_args) == 1 and raw_args[0] in ("-h", "--help"):
             print_help()
@@ -1192,6 +1317,7 @@ if __name__ == "__main__":
                 info_flag = True
             else:
                 feature_args.append(arg)
+        _mon_info_flag = info_flag
 
         # --- Version: mod -v | mod --version | mod version ---
         if any(arg in ("-v", "--version") for arg in raw_args) or (feature_args and feature_args[0] == "version"):
@@ -1202,7 +1328,8 @@ if __name__ == "__main__":
             if info_flag:
                 print_feature_description(None, None)
             else:
-                run_interactive_session(dispatch_command, print_help, print_version)
+                _mon_should_record = False
+                _run_repl_with_monitor()
             sys.exit(0)
 
         type_included = feature_args[0]
@@ -1213,8 +1340,35 @@ if __name__ == "__main__":
         # --- Thực thi lệnh trực tiếp ---
         dispatch_command(feature_args, info_flag)
 
+    except SystemExit as _sys_exc:
+        if _sys_exc.code is None:
+            _mon_exit_code = 0
+        elif isinstance(_sys_exc.code, int):
+            _mon_exit_code = _sys_exc.code
+        else:
+            _mon_exit_code = 1
+        _mon_status = "ok" if _mon_exit_code == 0 else "error"
+        raise
     except KeyboardInterrupt:
+        _mon_exit_code = 130
+        _mon_status = "cancelled"
         print("\n\n>>> Tiến trình đã bị hủy bởi người dùng (KeyboardInterrupt).")
         sys.exit(0)
-    except Exception as e:
+    except (InvalidTypeError, InvalidActionError, MissingActionError) as e:
+        _mon_exit_code = 1
+        _mon_status = "invalid_usage"
         handle_cli_error(e)
+    except Exception as e:
+        _mon_exit_code = 1
+        _mon_status = "error"
+        handle_cli_error(e)
+    finally:
+        if _mon_should_record:
+            _mon_dur_ms = max(0, (time.perf_counter_ns() - _mon_start_ns) // 1_000_000)
+            _emit_cli_monitor_event(
+                raw_args,
+                info_flag=_mon_info_flag,
+                duration_ms=_mon_dur_ms,
+                exit_code=_mon_exit_code,
+                status=_mon_status,
+            )

@@ -1,8 +1,8 @@
 ; Inno Setup 6 Installer Script cho Mod CLI (PyInstaller --onedir)
-; Biên dịch qua: packaging\build_installer.ps1 hoặc iscc /DMyAppVersion=2.1.1 packaging\modcli.iss
+; Biên dịch qua: packaging\build_installer.ps1 hoặc iscc /DMyAppVersion=2.3.1 packaging\modcli.iss
 
 #ifndef MyAppVersion
-  #define MyAppVersion "2.1.1"
+  #define MyAppVersion "2.3.1"
 #endif
 
 #define MyAppName "Mod CLI"

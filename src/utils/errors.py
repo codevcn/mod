@@ -2,8 +2,8 @@ import os
 import sys
 import subprocess
 
-# Enable ANSI escape sequences on Windows terminals
-if sys.platform.startswith("win"):
+# Enable ANSI escape sequences on Windows terminals (only when attached to an interactive console)
+if sys.platform.startswith("win") and sys.stdout is not None and getattr(sys.stdout, "isatty", lambda: False)():
     os.system("")
 
 class Colors:
@@ -17,7 +17,7 @@ class Colors:
 
 VALID_TYPES = [
     "open", "code", "run", "print", "git", "gdrive", "gist",
-    "py", "edit", "file", "folder", "tunnel", "proxy", "mcp", "skill", "prompt", "toast", "compress", "notify", "dev", "aroidkeep", "keep", "lock-keyboard", "find", "paths", "path", "setup-config",
+    "py", "edit", "file", "folder", "tunnel", "proxy", "mcp", "skill", "prompt", "toast", "compress", "notify", "dev", "aroidkeep", "keep", "lock-keyboard", "find", "paths", "path", "setup-config", "setup-monitor", "monitor",
     "seek", "list", "ls", "doctor", "update", "package", "publish", "production"
 ]
 

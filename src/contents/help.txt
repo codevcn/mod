@@ -42,6 +42,8 @@ compress          :to compress project into a zip file.
 notify            :to send multi-channel notifications (ntfy, telegram, toast).
 paths             :to print all configured paths in paths.py (supports -k/--key/--keyword).
 setup-config      :interactive wizard & CLI manager for user paths (setup-config.json) and API secrets.
+setup-monitor     :configure and verify SQLite usage monitor (`mod_monitor.db`) for tracking command frequency.
+monitor           :analyze command usage history and generate plain text, Markdown, or HTML reports.
 seek              :to search types and actions by keyword with meanings.
 list, ls          :to list all available types and actions (names only, supports -k/--key).
 doctor            :to run environment, dependencies, .env, paths, and registry sync diagnostics.
@@ -432,6 +434,21 @@ production        :to run 'package' and 'publish' sequentially with a single con
                   // Example: mod setup-config show -k skill
                   // Example: mod setup-config set skills_dir "D:/SKILLs" --mkdir
                   // Example: mod setup-config secrets
+
+## setup-monitor:
+   (no action)    :first run explains monitor & asks for a folder to create `mod_monitor.db` (SQLite, non-blocking background logging); subsequent runs check DB health & accessibility.
+                  // Example: mod setup-monitor
+
+## monitor:
+   file-path      :print the path to the configured `mod_monitor.db` file.
+                  // Example: mod monitor file-path
+   report [--format <txt|md|markdown|html>] [--out <path>]
+                  :analyze `mod_monitor.db` and print a plain text usage report (types, actions, flags, stale/unused commands, trends), or export to `<monitor_dir>\reports\` with `--format`.
+                  // Example: mod monitor report
+                  // Example: mod monitor report --format html
+                  // Example: mod monitor report --format markdown --out "./usage.md"
+   reset          :wipe all recorded command history in `mod_monitor.db` after typing exact confirmation `RESET`, while preserving and incrementing `reset_count`.
+                  // Example: mod monitor reset
 
 ## seek:
    <keyword>      :search all types and actions containing keyword with descriptions.

@@ -108,6 +108,14 @@ def _load_merge_folders() -> Callable:
     from features import merge_folders
     return merge_folders.main
 
+def _load_monitor_cli() -> Callable:
+    from features.monitor import cli
+    return cli.main
+
+def _load_monitor_setup() -> Callable:
+    from features.monitor import setup_cmd
+    return setup_cmd.main
+
 def _load_notify_cli() -> Callable:
     from features.notify import notify_cli
     return notify_cli.main
@@ -274,6 +282,8 @@ FEATURE_LOADERS: dict[str, Callable[[], Callable]] = {
     "mcp_open_config": _load_mcp_open_config,
     "mcp_set": _load_mcp_set,
     "merge_folders": _load_merge_folders,
+    "monitor_cli": _load_monitor_cli,
+    "monitor_setup": _load_monitor_setup,
     "notify_cli": _load_notify_cli,
     "open_file": _load_open_file,
     "open_main_ws": _load_open_main_ws,

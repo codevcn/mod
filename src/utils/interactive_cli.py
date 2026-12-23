@@ -4,8 +4,8 @@ import shlex
 from pathlib import Path
 from typing import Callable, Optional
 
-# Enable ANSI escape sequences on Windows terminals
-if sys.platform.startswith("win"):
+# Enable ANSI escape sequences on Windows terminals (only when attached to an interactive console)
+if sys.platform.startswith("win") and sys.stdout is not None and getattr(sys.stdout, "isatty", lambda: False)():
     os.system("")
 
 os.environ.setdefault("PYTHONIOENCODING", "utf-8")
@@ -56,6 +56,7 @@ TYPE_ACTION_MAP = {
     "lock-keyboard": [],
     "ls": [],
     "mcp": ["open-config", "set"],
+    "monitor": ["file-path", "report", "reset"],
     "notify": ["channels", "config", "send", "test"],
     "open": [
         "add",
@@ -87,6 +88,7 @@ TYPE_ACTION_MAP = {
     "run": ["gen-qr", "keep-awake", "keep-screen", "lock-keyboard", "srt-count-line", "unikey"],
     "seek": [],
     "setup-config": ["edit", "path", "reset", "secrets", "set", "show", "unset", "wizard"],
+    "setup-monitor": [],
     "skill": ["add", "commit", "find", "git-commit", "import", "list", "list-project", "list-prj", "ls", "ls-prj", "ls-project", "off-invo", "off-invocation", "on-invo", "on-invocation", "open", "p", "prj", "project", "remove", "rm", "search", "set"],
     "toast": ["--syntax"],
     "tunnel": [],
@@ -119,6 +121,8 @@ TYPE_DESCRIPTIONS = {
     "lock-keyboard": "Khóa/mở khóa bàn phím tạm thời trên Windows 11 (alias của 'run lock-keyboard')",
     "paths": "In danh sách các đường dẫn cấu hình tập trung (đọc từ setup-config.json)",
     "setup-config": "Thiết lập & quản lý cấu hình đường dẫn, API tokens lưu trong setup-config.json",
+    "setup-monitor": "Thiết lập và kiểm tra sức khỏe tệp theo dõi lịch sử lệnh SQLite (`mod_monitor.db`)",
+    "monitor": "Phân tích và báo cáo lịch sử sử dụng type/action/flag của Mod CLI (txt, md, html)",
     "prompt": "Quản lý, tìm kiếm, thêm mới và copy nhanh thư viện prompt từ prompts.txt",
     "seek": "Tìm kiếm các nhóm lệnh (type) và hành động (action) kèm ý nghĩa theo từ khóa",
     "list": "Liệt kê danh sách tất cả các type và action hiện có (hỗ trợ cờ -k/--key)",
@@ -453,7 +457,8 @@ def autocomplete_input(prompt: str, history: list[str]) -> Optional[str]:
 def run_interactive_session(
     dispatch_callback: Callable[[list[str], bool, bool], None],
     print_help_callback: Callable[[], None],
-    print_version_callback: Optional[Callable[[], None]] = None
+    print_version_callback: Optional[Callable[[], None]] = None,
+    monitor_callback: Optional[Callable[[list[str], bool, int, int, str], None]] = None,
 ):
     """
     Vòng lặp tương tác chính khi user chạy lệnh `mod` không có tham số.
@@ -547,13 +552,33 @@ def run_interactive_session(
                 feature_args.append(arg)
 
         print()
+        import time as _time
+        _t0 = _time.perf_counter_ns()
+        _exit_code = 0
+        _status = "ok"
         try:
             dispatch_callback(feature_args, info_flag)
-        except SystemExit:
-            # Khi subprocess hoặc lệnh con gọi sys.exit(0), quay lại prompt tiếp tục session
-            pass
+        except SystemExit as _exc:
+            if _exc.code is None:
+                _exit_code = 0
+            elif isinstance(_exc.code, int):
+                _exit_code = _exc.code
+            else:
+                _exit_code = 1
+            _status = "ok" if _exit_code == 0 else "error"
         except KeyboardInterrupt:
+            _exit_code = 130
+            _status = "cancelled"
             print(f"\n{Colors.YELLOW}>>> Lệnh đã bị hủy bởi người dùng.{Colors.RESET}")
         except Exception as e:
+            _exit_code = 1
+            _status = "invalid_usage" if type(e).__name__ in ("InvalidTypeError", "InvalidActionError", "MissingActionError") else "error"
             print(f"{Colors.RED}❌ Lỗi: {e}{Colors.RESET}")
+        finally:
+            if monitor_callback is not None:
+                try:
+                    _dur_ms = max(0, (_time.perf_counter_ns() - _t0) // 1_000_000)
+                    monitor_callback(args, info_flag, _dur_ms, _exit_code, _status)
+                except Exception:
+                    pass
         print()
