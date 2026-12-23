@@ -156,6 +156,7 @@ MOD_FILE_KEEP = "keep"
 MOD_FOLDER_CREATE = "create"
 MOD_FOLDER_CR_LINEAR = "cr-linear"
 MOD_FOLDER_DLD_PATH = "dld-path"
+MOD_FOLDER_INIT_TREE = "init-tree"
 MOD_FOLDER_MERGE = "merge"
 MOD_FOLDER_TREE = "tree"
 # edit
@@ -499,6 +500,10 @@ def create_folders_in_path(remaining_args: list[str]):
 
 def create_linear_path(remaining_args: list[str]):
     sys.exit(run_feature("create_linear_path", remaining_args))
+
+
+def init_folder_tree(remaining_args: list[str]):
+    sys.exit(run_feature("init_folder_tree", remaining_args))
 
 
 def merge_folders(remaining_args: list[str]):
@@ -1029,6 +1034,7 @@ def dispatch_command(
             MOD_FOLDER_CR_LINEAR,
             MOD_FOLDER_CREATE,
             MOD_FOLDER_DLD_PATH,
+            MOD_FOLDER_INIT_TREE,
             MOD_FOLDER_MERGE,
             MOD_FOLDER_TREE,
         ]
@@ -1038,6 +1044,8 @@ def dispatch_command(
             create_linear_path(remaining_args)
         elif action_included == MOD_FOLDER_DLD_PATH:
             set_download_path_in_chrome(remaining_args)
+        elif action_included == MOD_FOLDER_INIT_TREE:
+            init_folder_tree(remaining_args)
         elif action_included == MOD_FOLDER_MERGE:
             merge_folders(remaining_args)
         elif action_included == MOD_FOLDER_TREE:

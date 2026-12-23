@@ -164,6 +164,8 @@ production        :to run 'package' and 'publish' sequentially with a single con
                   :create one or multiple folders using a pattern.
                   // Example: mod folder create "D:/D-Documents/tool" "folder" 1 5
    dld-path [name]:set download path in Chrome.
+   init-tree      :interactively initialize folders and empty files from a folder tree text (multi-line editor supports deleting previous lines; type `/end` on its own line to create, `/quit` to cancel).
+                  // Example: mod folder init-tree
    merge <from_folder> <to_folder> [-y] [--dry-run]
                   :check internal tree intersection & merge folder content from source to dest.
                   // Example: mod folder merge "D:/source_project" "D:/dest_project"

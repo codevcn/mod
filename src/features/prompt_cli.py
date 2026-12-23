@@ -43,6 +43,7 @@ if hasattr(sys.stderr, "reconfigure"):
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from configs.paths import TEMPLATE_REPLACER_FOLDER  # noqa: E402
 from utils.errors import InvalidActionError, ModCLIError  # noqa: E402
+from utils.multiline_input import read_multiline_input  # noqa: E402
 
 PROMPT_HEADER_RE = re.compile(r"^@@@[ \t]*(.*)$")
 PLACEHOLDER_RE = re.compile(r"\{\{[^{}]*\}\}")
@@ -518,50 +519,59 @@ def _select_prompt_from_menu(
             )
 
 
+def _prompt_header_line_warning(line: str) -> str | None:
+    if PROMPT_HEADER_RE.match(line):
+        return (
+            f"{RED}⚠️  Dòng bắt đầu bằng '@@@' là ký tự tách prompt trong `prompts.txt` — không được thêm dòng này.{RESET}\n"
+            f"{YELLOW}💡 Vui lòng sửa hoặc xóa dòng đó (hoặc `/quit` để thoát).{RESET}"
+        )
+    return None
+
+
 def _read_multiline_prompt_content(
     *,
     heading: str,
     cancel_msg: str,
 ) -> str:
     """
-    Đọc nội dung prompt nhiều dòng từ terminal (hỗ trợ dòng trống).
+    Đọc nội dung prompt nhiều dòng từ terminal (hỗ trợ dòng trống và xóa/gộp ngược lên dòng trên).
     Chỉ lưu khi người dùng nhập dòng riêng `/end`; gõ `/quit` hoặc `Ctrl+C` để thoát.
     """
     print()
     print(f"{WHITE_BOLD}{heading}{RESET}")
-    print(f"  {GRAY}• Nhấn Enter để xuống dòng bình thường.{RESET}")
+    print(f"  {GRAY}• Nhấn Enter để xuống dòng bình thường; dán khối nhiều dòng trực tiếp được.{RESET}")
+    print(f"  {GRAY}• Nhấn Backspace ở đầu dòng để xóa dòng trống / gộp lên dòng phía trên.{RESET}")
+    print(f"  {GRAY}• Dùng ↑ ↓ ← → / Home / End / Delete / Ctrl+U để di chuyển & sửa mọi dòng.{RESET}")
     print(f"  {GRAY}• Khi nhập xong, gõ dòng riêng chứa {CYAN_BOLD}/end{RESET} {GRAY}để lưu.{RESET}")
     print(f"  {GRAY}• Gõ {RED}/quit{RESET} {GRAY}(hoặc Ctrl+C) để thoát giữa chừng.{RESET}")
 
-    lines: list[str] = []
-    line_no = 1
+    initial_lines: list[str] | None = None
+    initial_row: int | None = None
     while True:
-        try:
-            line = input(f"{GRAY}{line_no:>3} │ {RESET}")
-        except (KeyboardInterrupt, EOFError):
+        raw_text = read_multiline_input(
+            initial_lines=initial_lines,
+            initial_row=initial_row,
+            line_reject_check=_prompt_header_line_warning,
+        )
+        if raw_text is None:
             print(f"\n{GRAY}>>> {cancel_msg}{RESET}\n")
             sys.exit(0)
 
-        cmd_check = line.strip().lower()
-        if cmd_check == "/quit":
-            print(f"{GRAY}>>> {cancel_msg}{RESET}\n")
-            sys.exit(0)
-        if cmd_check == "/end":
-            break
-
-        if PROMPT_HEADER_RE.match(line):
-            print(f"{RED}⚠️  Dòng bắt đầu bằng '@@@' là ký tự tách prompt trong `prompts.txt` — không được thêm dòng này.{RESET}")
-            print(f"{YELLOW}💡 Vui lòng nhập dòng thay thế (hoặc `/quit` để thoát).{RESET}")
+        lines = raw_text.split("\n") if raw_text else []
+        bad_idx = next((idx for idx, ln in enumerate(lines) if PROMPT_HEADER_RE.match(ln)), None)
+        if bad_idx is not None:
+            print()
+            print(_prompt_header_line_warning(lines[bad_idx]))
+            print(f"{GRAY}>>> Đã giữ nguyên nội dung để bạn sửa trực tiếp dòng #{bad_idx + 1} rồi gõ lại `/end`.{RESET}")
+            initial_lines = lines
+            initial_row = bad_idx
             continue
 
-        lines.append(line)
-        line_no += 1
-
-    content = "\n".join(lines).strip()
-    if not content:
-        print(f"{YELLOW}⚠️  Nội dung prompt trống; không có gì được lưu.{RESET}\n")
-        sys.exit(0)
-    return content
+        content = raw_text.strip()
+        if not content:
+            print(f"{YELLOW}⚠️  Nội dung prompt trống; không có gì được lưu.{RESET}\n")
+            sys.exit(0)
+        return content
 
 
 def replace_prompt_content_in_file(prompts_file: Path, target_index: int, new_content: str) -> None:

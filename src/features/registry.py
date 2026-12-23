@@ -72,6 +72,10 @@ def _load_git_stash() -> Callable:
     from features import git_stash
     return git_stash.main
 
+def _load_init_folder_tree() -> Callable:
+    from features import init_folder_tree
+    return init_folder_tree.main
+
 def _load_keep_files_with_ext() -> Callable:
     from features import keep_files_with_ext
     return keep_files_with_ext.main
@@ -273,6 +277,7 @@ FEATURE_LOADERS: dict[str, Callable[[], Callable]] = {
     "gist_cli": _load_gist_cli,
     "git_download": _load_git_download,
     "git_stash": _load_git_stash,
+    "init_folder_tree": _load_init_folder_tree,
     "keep_files_with_ext": _load_keep_files_with_ext,
     "keep_screen": _load_keep_screen,
     "keep_server_awake": _load_keep_server_awake,

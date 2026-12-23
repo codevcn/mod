@@ -349,6 +349,33 @@ class TestPromptAddAndOpen(unittest.TestCase):
             parsed_after = prompt_cli.parse_prompts_text(prompts_txt.read_text(encoding="utf-8"))
             self.assertEqual(parsed_after[5].content, "Nội dung cuối mới")
 
+    def test_multiline_content_uses_shared_editor_and_retries_on_separator_line(self):
+        # Giả lập TTY editor trả về nội dung có dòng `@@@` ở lần 1 -> giữ nguyên buffer để sửa dòng #2 ở lần 2
+        captured_calls: list[dict] = []
+
+        def fake_read_multiline(**kwargs):
+            captured_calls.append(kwargs)
+            if len(captured_calls) == 1:
+                return "Dòng 1\n@@@ lỗi\nDòng 3"
+            return "Dòng 1\nDòng 2 đã sửa\nDòng 3"
+
+        buf = io.StringIO()
+        with (
+            patch.object(prompt_cli, "read_multiline_input", side_effect=fake_read_multiline),
+            contextlib.redirect_stdout(buf),
+        ):
+            content = prompt_cli._read_multiline_prompt_content(
+                heading="Nhập content:",
+                cancel_msg="Đã hủy.",
+            )
+
+        self.assertEqual(content, "Dòng 1\nDòng 2 đã sửa\nDòng 3")
+        self.assertEqual(len(captured_calls), 2)
+        self.assertEqual(captured_calls[1]["initial_lines"], ["Dòng 1", "@@@ lỗi", "Dòng 3"])
+        self.assertEqual(captured_calls[1]["initial_row"], 1)
+        self.assertIn("Backspace", buf.getvalue())
+        self.assertIn("dòng #2", buf.getvalue())
+
 
 class TestPromptCopy(unittest.TestCase):
     def _setup_prompts_dir(self, tmp: str) -> Path:
