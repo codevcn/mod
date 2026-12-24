@@ -1,568 +1,101 @@
-# Kiến trúc hệ thống CLI Dispatcher
+# Kiến Trúc Hệ Thống Mod CLI (`ARCHITECTURE.md`)
 
-Tài liệu này mô tả cách xây dựng một hệ thống CLI dùng một file trung tâm để nhận lệnh, phân tích tham số, rồi điều phối sang các script con. Nội dung được viết theo hướng tổng quát để có thể áp dụng cho các project automation tương tự, không phụ thuộc vào đường dẫn, máy tính, tài khoản, hoặc tên riêng của một project cụ thể.
-
----
-
-## 1. Mục tiêu kiến trúc
-
-Hệ thống được thiết kế cho các bộ công cụ cá nhân hoặc nội bộ cần gom nhiều thao tác nhỏ vào một lệnh CLI thống nhất.
-
-Các mục tiêu chính:
-
-- Có một entry point dễ nhớ cho người dùng.
-- Có một dispatcher trung tâm để định tuyến lệnh.
-- Tách logic nghiệp vụ sang các script độc lập.
-- Có tài liệu command-line ngắn gọn cho người dùng cuối.
-- Có file mô tả tính năng có cấu trúc để tool có thể in mô tả tự động.
-- Có quy ước đặt tên hằng số rõ ràng để mở rộng mà ít nhầm lẫn.
-- Có cách lưu nhanh project lên remote Git repository.
+Tài liệu này mô tả kiến trúc **hiện hành** của **Mod CLI (`mod`)** ở phiên bản **`v3.0.1`**, khớp với mã nguồn thực tế trong `src/`, `packaging/` và `.github/workflows/`.
 
 ---
 
-## 2. System Design
-
-Luồng tổng thể:
+## 1. Mô Hình Tổng Quan: Modular Monolith + Static Registry + In-Process Execution
 
 ```text
-User
-  |
-  v
-CLI entry point
-  |
-  v
-src/main.py
-  |
-  +-- manual parse sys.argv
-  +-- tách dispatcher flags (--info, -a)
-  +-- xác định type / action
-  +-- gom remaining args
-  +-- dispatch by type/action
-  |
-  v
-handler function
-  |
-  v
-subprocess (forward remaining args) / system command
-```
-
-Các thành phần chính:
-
-| Thành phần             | Vai trò                                                                      |
-| ---------------------- | ---------------------------------------------------------------------------- |
-| CLI entry point        | File lệnh mỏng, chỉ forward toàn bộ tham số vào `src/main.py`.               |
-| `src/main.py`          | Dispatcher trung tâm: parse CLI, kiểm tra type/action, gọi handler.          |
-| Handler functions      | Hàm nhỏ trong dispatcher, chỉ build command args rồi gọi script con.         |
-| `src/features/`        | Script tính năng độc lập, mỗi file xử lý một nhóm nghiệp vụ cụ thể.          |
-| `src/features/system/` | Script nội bộ phục vụ chính hệ CLI, ví dụ in nội dung, thao tác Git, status. |
-| `src/contents/`        | Tài liệu và dữ liệu tĩnh dùng để in help, mô tả feature, template.           |
-| `.env`                 | Cấu hình local, path, token, hoặc thông tin thay đổi theo môi trường.        |
-| Remote Git repo        | Nơi lưu version project để backup và đồng bộ nhanh giữa nhiều máy.           |
-
-Nguyên tắc thiết kế:
-
-- Dispatcher không chứa nghiệp vụ nặng.
-- Mỗi feature script có thể chạy độc lập nếu truyền đủ tham số.
-- Dữ liệu mô tả tính năng không hardcode trong dispatcher.
-- Path hoặc config phụ thuộc máy nên đưa vào `.env` hoặc file config.
-- Các thao tác nguy hiểm như delete, reset, purge nên có xác nhận hoặc kiểm tra rõ ràng.
-
----
-
-## 3. Kiến trúc code
-
-### 3.1. Entry point
-
-Entry point nên là một wrapper mỏng:
-
-```cmd
-@echo off
-python "%~dp0src\main.py" %*
-```
-
-Nhiệm vụ của file này chỉ là giúp người dùng gọi lệnh ngắn, ví dụ:
-
-```bash
-tool <type> <action> [value] [extra] [flags]
-```
-
-Không nên đặt logic nghiệp vụ trong wrapper.
-
-### 3.2. Dispatcher
-
-`src/main.py` là nơi định nghĩa:
-
-- Hằng số type/action/warning.
-- Manual parsing `sys.argv` (không dùng `argparse`).
-- Các handler function.
-- Khối dispatch chính.
-- Cơ chế gọi script con bằng `subprocess`.
-
-Dispatcher chỉ xử lý flag riêng:
-
-- `--info`: in mô tả tính năng từ `app_features.yml`.
-
-Mọi args sau `action` được gom vào `remaining_args` và forward nguyên vẹn cho feature script.
-
-Mẫu command grammar:
-
-```text
-<tool> <type> <action> [args...] [--info]
-```
-
-Ví dụ generic:
-
-```bash
-tool print help
-tool run rename-files "path/to/folder" "prefix"
-tool git commit -m "update feature"
-tool feature action --info
-tool -a code ws ptb -p
-```
-
-### 3.3. Handler
-
-Một handler tốt nên ngắn và chỉ forward remaining args:
-
-```python
-def run_feature(remaining_args: list[str]):
-    cmd_args = [
-        "python",
-        get_feature_path("feature_script.py"),
-    ]
-    cmd_args.extend(remaining_args)
-
-    result = subprocess.run(cmd_args, check=False)
-    sys.exit(result.returncode)
-```
-
-Quy ước:
-
-- Handler nhận `remaining_args` (list các args sau action) từ dispatcher.
-- Handler build command list, extend với remaining_args, rồi gọi subprocess.
-- Handler trả đúng exit code của script con.
-- Script con chịu trách nhiệm parse args và validate nghiệp vụ chi tiết.
-
-### 3.4. Script con
-
-Script con trong `features` nên có cấu trúc:
-
-```python
-def parse_args():
-    ...
-
-def validate_inputs(args):
-    ...
-
-def main():
-    args = parse_args()
-    validate_inputs(args)
-    ...
-
-if __name__ == "__main__":
-    main()
-```
-
-Script con nên tự in thông báo lỗi rõ ràng, tự kiểm tra file/folder cần dùng, và hạn chế phụ thuộc vào trạng thái global của dispatcher.
-
----
-
-## 4. Cách đặt tên hằng số
-
-Hằng số trong dispatcher nên có prefix chung theo tên ứng dụng. Dùng chữ hoa, phân tách bằng `_`.
-
-### 4.1. Type constants
-
-Mẫu:
-
-```python
-APP_TYPE_RUN = "run"
-APP_TYPE_PRINT = "print"
-APP_TYPE_GIT = "git"
-```
-
-Quy ước:
-
-- Format: `<APP>_TYPE_<TYPE_NAME>`.
-- Giá trị CLI nên là chữ thường, ưu tiên `kebab-case` nếu có nhiều từ.
-- Type là nhóm lệnh cấp cao, ví dụ `run`, `print`, `open`, `git`.
-
-### 4.2. Action constants
-
-Mẫu:
-
-```python
-APP_RUN_RENAME_FILES = "rename-files"
-APP_RUN_DELETE_FILES = "delete-files"
-APP_PRINT_HELP = "help"
-```
-
-Quy ước:
-
-- Format: `<APP>_<TYPE_NAME>_<ACTION_NAME>`.
-- `TYPE_NAME` phải khớp nhóm type chứa action.
-- `ACTION_NAME` mô tả hành động cụ thể.
-- Giá trị CLI nên ổn định vì người dùng sẽ ghi nhớ và có thể dùng trong script ngoài.
-
-### 4.3. Flag constants
-
-Dispatcher chỉ giữ flag riêng (`--info`). Các flag khác thuộc về feature script.
-
-Mẫu dispatcher flags:
-
-```python
-# Dispatcher flags (xử lý bởi main.py)
-APP_FLAG_DESCRIPTION = "--info"
-```
-
-Feature-level flags (ví dụ, xử lý bởi script con):
-
-```python
-# Trong _git.py
-"-m", "--message"   # commit message
-
-# Trong sync_to_gdrive.py
-"-d", "--deep"      # deep recursive
-"--file"            # list files
-```
-
-### 4.4. Warning/status constants
-
-Mẫu:
-
-```python
-APP_WARNING_TYPE_WRONG = "WRONG-TYPE"
-APP_WARNING_ACTION_MISSING = "MISSING-ACTION"
-APP_STATUS_OK = "OK"
-```
-
-Quy ước:
-
-- Warning dùng format `<APP>_WARNING_<SCOPE>_<STATE>`.
-- Status dùng format `<APP>_STATUS_<STATE>`.
-- Giá trị in ra terminal nên ngắn, dễ grep, và ổn định.
-
-### 4.5. Function naming
-
-Python function dùng `snake_case`:
-
-```python
-def print_help():
-    ...
-
-def run_git_command():
-    ...
-
-def open_project_folder():
-    ...
-```
-
-Tên function nên nói rõ hành động. Tránh tên quá chung như `process`, `handle`, `do`.
-
----
-
-## 5. Cấu trúc thư mục
-
-Cấu trúc đề xuất:
-
-```text
-project-root/
-├── .env
-├── .gitignore
-├── README.md
-├── ARCHITECTURE.md
-├── requirements.txt
-├── tool.cmd hoặc tool.sh
-│
-└── src/
-    ├── main.py
+User / Automation / AI Agent
     │
-    ├── cmd/
-    │   └── init.cmd
+    ▼
+mod.exe (Console) / modw.exe (Windowless worker) / mod.cmd (Dev wrapper)
     │
-    ├── contents/
-    │   ├── help.txt
-    │   ├── app_features.yml
-    │   ├── statuses.txt
-    │   └── other-static-content.txt
+    ▼
+src/main.py (Central Dispatcher)
+    ├── Worker hooks nội bộ: --internal-lock-worker, --internal-monitor-log
+    ├── Tách dispatcher flags: -v/--version, --info/--des/--help, -h/--help
+    ├── Build Profile (src/configs/build_profile.py): Dev Mode vs Packaged Mode
+    ├── Không có tham số -> Interactive REPL (src/utils/interactive_cli.py)
+    ├── Route type/action -> src/configs/commands.py (SSOT) + src/utils/command_handlers.py -> src/features/registry.py (61 static lazy loaders)
+    └── Thực thi in-process -> src/utils/inprocess.py:run_inprocess()
+            ├── Tạm gán sys.argv cho feature entrypoint
+            ├── Bắt SystemExit để giữ sống phiên REPL
+            └── Refresh các binding cấu hình đã đăng ký tường minh sau `setup-config`
     │
-    └── features/
-        ├── feature_a.py
-        ├── feature_b.py
-        ├── system/
-        │   ├── _git.py
-        │   ├── _print_content.py
-        │   └── _statuses.py
-        └── integration-name/
-            ├── configs.json
-            └── integration_script.py
-```
-
-Ý nghĩa từng thư mục:
-
-| Thư mục                       | Mục đích                                                                  |
-| ----------------------------- | ------------------------------------------------------------------------- |
-| `src/cmd/`                    | Batch/shell scripts phục vụ khởi tạo hoặc lệnh hệ điều hành.              |
-| `src/contents/`               | File text/YAML dùng làm tài liệu và dữ liệu mô tả.                        |
-| `src/features/`               | Script tính năng thực tế mà người dùng gọi qua CLI.                       |
-| `src/features/system/`        | Script nội bộ phục vụ framework CLI.                                      |
-| `src/features/<integration>/` | Nhóm script/config cho một tích hợp lớn như cloud, storage, browser, API. |
-
-Quy ước:
-
-- File nội bộ có thể bắt đầu bằng `_` để phân biệt với feature người dùng gọi trực tiếp.
-- Feature script nên dùng tên mô tả hành động: `rename_files.py`, `print_os_info.py`, `sync_to_remote.py`.
-- Không để dữ liệu secret trong repo. Secret đặt trong `.env` hoặc nơi lưu config an toàn.
-- File config mẫu có thể commit, file config thật có token nên ignore.
-
----
-
-## 6. Dùng Git để lưu nhanh project lên remote repo
-
-### 6.1. Thiết lập lần đầu
-
-```bash
-git init
-git add .
-git commit -m "init project"
-git branch -M main
-git remote add origin <remote-repo-url>
-git push -u origin main
-```
-
-Trước khi commit, nên có `.gitignore` tối thiểu:
-
-```gitignore
-.env
-.venv/
-venv/
-__pycache__/
-*.pyc
-*.log
-*.bak.*
-```
-
-### 6.2. Lưu nhanh các thay đổi
-
-```bash
-git status
-git add .
-git commit -m "update tool"
-git push origin main
-```
-
-Nếu hệ thống có command riêng cho Git, command đó nên làm đúng các bước:
-
-```text
-validate repo
-git add .
-git commit -m "<message>"
-git push origin main
-return exit code
-```
-
-### 6.3. Nguyên tắc an toàn khi dùng Git helper
-
-- Luôn bắt buộc commit message.
-- Kiểm tra thư mục hiện tại có phải Git repository không.
-- Không tự chạy `git reset --hard`.
-- Không tự xóa remote.
-- Không commit `.env`, token, file cache, file backup có dữ liệu nhạy cảm.
-- Nếu helper dùng branch mặc định, nên cấu hình branch đó bằng biến config thay vì hardcode.
-
----
-
-## 7. Dùng `help.txt` để mô tả CLI cho người dùng
-
-`src/contents/help.txt` là tài liệu ngắn gọn in ra khi người dùng gọi lệnh không tham số hoặc gọi help.
-
-Mục tiêu của `help.txt`:
-
-- Cho người dùng biết cú pháp tổng quát.
-- Liệt kê type/action đang có.
-- Mô tả ngắn mỗi action làm gì.
-- Nêu các flag phổ biến.
-- Đưa ví dụ command thường dùng.
-
-Cấu trúc đề xuất:
-
-```text
-# Help for <tool-name>
-
-# Usage:
-<tool> <type> <action> [args...] [-a] [--info]
-
-Dispatcher chỉ xử lý 2 flag: --info và -a.
-Mọi args sau <action> được forward cho feature script.
-
-# Dispatcher flags:
---info
--a
-
-# Feature-level flags (truyền sau action):
--m, --message     (git commit)
--p                (code ws)
--d, --deep        (gdrive list)
--f, --file        (gdrive list / open)
-
-# Types:
-run
-print
-git
-
-# Actions:
-## run:
-  rename-files <folder_path> [prefix]
-  delete-files <folder_path> <ext1,ext2>
-
-## print:
-  help
-  statuses
-
-# Examples:
-<tool> run rename-files "path/to/folder" "prefix"
-<tool> git commit -m "update"
-<tool> feature action --info
-```
-
-Quy ước cập nhật:
-
-- Khi thêm type mới trong dispatcher, thêm type đó vào `help.txt`.
-- Khi thêm action mới, thêm action vào đúng nhóm.
-- Args sau action ghi rõ cú pháp feature script chấp nhận.
-- Mô tả trong `help.txt` chỉ nên ngắn. Chi tiết dài để trong `app_features.yml`.
-- Ví dụ command trong `help.txt` nên chạy được hoặc gần với cú pháp thật.
-
----
-
-## 8. Dùng `app_features.yml` để mô tả toàn bộ tính năng
-
-`src/contents/app_features.yml` là catalog có cấu trúc cho toàn bộ tính năng. File này phục vụ lệnh kiểu `--info`, giúp in mô tả chi tiết cho một command cụ thể.
-
-Mục tiêu của `app_features.yml`:
-
-- Là nguồn mô tả đầy đủ hơn `help.txt`.
-- Có thể parse bằng code.
-- Mỗi action có title, command, summary, details, conditions.
-- Giúp người dùng xem mô tả theo type/action mà không phải mở tài liệu dài.
-
-Cấu trúc đề xuất:
-
-```yaml
-tool:
-  flags:
-    - flag: "-h / --help"
-      description: "In help ra terminal."
-
-  types:
-    - name: "run"
-      description: "Thực thi các script tiện ích."
-      actions:
-        - id: "RUN_001"
-          title: "Rename Files"
-          command: '<tool> run rename-files "<folder_path>" "<prefix>"'
-          summary: "Đổi tên file trong một thư mục theo prefix."
-          details: "Script đọc các file cấp 1, sắp xếp, đổi tên theo pattern ổn định."
-          conditions: "Folder phải tồn tại. Prefix nên là chuỗi không rỗng."
-
-    - name: "print"
-      description: "In thông tin ra terminal."
-      actions:
-        - id: "PRINT_001"
-          title: "Print Help"
-          command: "<tool> print help"
-          summary: "In hướng dẫn sử dụng."
-          details: "Đọc nội dung từ src/contents/help.txt."
-          conditions: "File help.txt phải tồn tại."
-
-  config:
-    ROOT_FOLDER_PATH: "Đường dẫn gốc của project."
-    CONTENTS_FOLDER_PATH: "Đường dẫn đến thư mục contents."
-```
-
-Quy ước nội dung:
-
-- `name` của type phải khớp giá trị CLI trong dispatcher.
-- `command` phải chứa command thật để parser tìm được type/action.
-- `summary` viết một câu ngắn.
-- `details` mô tả behavior chính, input/output, side effect.
-- `conditions` ghi dependency, file cần tồn tại, quyền cần có, hoặc cảnh báo.
-- `id` nên ổn định để dễ tham chiếu trong tài liệu hoặc changelog.
-
-### Quan hệ giữa `help.txt` và `app_features.yml`
-
-| File               | Dành cho                             | Mức chi tiết | Cách dùng                               |
-| ------------------ | ------------------------------------ | ------------ | --------------------------------------- |
-| `help.txt`         | Người dùng cần nhớ lệnh nhanh        | Ngắn         | In khi gọi help hoặc không truyền lệnh. |
-| `app_features.yml` | Người dùng cần hiểu kỹ một tính năng | Chi tiết     | Parse và in khi dùng `--info`.          |
-
-Khi thêm tính năng mới, cập nhật theo thứ tự:
-
-1. Thêm hằng số type/action trong dispatcher.
-2. Thêm handler trong dispatcher.
-3. Thêm script con nếu cần.
-4. Thêm mô tả ngắn vào `help.txt`.
-5. Thêm mô tả đầy đủ vào `app_features.yml`.
-6. Chạy command `--info` để kiểm tra mô tả được parse đúng.
-
----
-
-## 9. Quy trình thêm một tính năng mới
-
-Ví dụ thêm command generic:
-
-```bash
-tool run compress-files <folder>
-```
-
-Các bước:
-
-1. Tạo script `src/features/compress_files.py`. Script tự parse `sys.argv` để lấy args.
-2. Đặt hằng số:
-
-```python
-APP_RUN_COMPRESS_FILES = "compress-files"
-```
-
-3. Tạo handler (nhận remaining_args):
-
-```python
-def compress_files(remaining_args: list[str]):
-    cmd_args = ["python", get_feature_path("compress_files.py")]
-    cmd_args.extend(remaining_args)
-    result = subprocess.run(cmd_args, check=False)
-    sys.exit(result.returncode)
-```
-
-4. Thêm nhánh dispatch:
-
-```python
-elif action_included == APP_RUN_COMPRESS_FILES:
-    compress_files(remaining_args)
-```
-
-5. Cập nhật `help.txt`.
-6. Cập nhật `app_features.yml`.
-7. Chạy thử:
-
-```bash
-tool run compress-files "path/to/folder"
-tool run compress-files --info
+    ▼
+finally: Monitor fast-path (kiểm tra monitor-config.json & cờ `enabled`)
+    ├── Nếu đang tắt hoặc chưa setup -> dừng ngay trước khi import `features.monitor.*`
+    └── Nếu đang bật -> ghi nền không chặn (worker `modw.exe`/`pythonw.exe` hoặc REPL Queue)
 ```
 
 ---
 
-## 10. Checklist chất lượng
+## 2. Phân Tách Thành Phần
 
-Trước khi xem một feature là hoàn chỉnh:
+| Tầng / File | Trách nhiệm chính |
+| :--- | :--- |
+| `mod.cmd` / `mod.exe` / `modw.exe` | Entry point CLI (Dev wrapper gọi `py src\main.py %*`; bản đóng gói gồm console `mod.exe` và worker nền `modw.exe`). |
+| `src/main.py` | Entrypoint gọn (`<= 250` dòng): bootstrap UTF-8, fast-path monitor guard, REPL loop, `KeyboardInterrupt` (`130`) và error boundary. |
+| `src/configs/commands.py` | **Single Source of Truth (SSOT)** cho metadata lệnh công khai (`CommandSpec`/`ActionSpec` bất biến), aliases, visibility và security allowlist (default-deny). |
+| `src/utils/command_handlers.py` | Declarative dispatcher tra cứu `resolve_command_spec()` + `COMMAND_HANDLERS` (thay chuỗi `if/elif` trung tâm). |
+| `src/utils/desktop_ops.py` | Các thao tác Windows Explorer, IDE, Environment Variables, SSH/Note Notepad, UniKey (dùng `process_exec.py` an toàn, `shell=False`). |
+| `scripts/sync_command_docs.py` | Sinh/đồng bộ các block tài liệu do catalog quản lý (`--write`, idempotent) và kiểm tra drift read-only (`--check` chạy trong CI, gồm kiểm tra action position & coverage trong `app_features.yml`). Ranh giới quản lý: chỉ các block có marker `BEGIN/END GENERATED` được sinh tự động; mô tả nghiệp vụ và ví dụ thủ công trong `app_features.yml`, `help.txt`, `README.md` và `ARCHITECTURE.md` được giữ nguyên và đối chiếu cấu trúc. |
+| `src/features/registry.py` | Static Feature Registry gồm **61 lazy loaders** tường minh — khởi động nhanh và giúp PyInstaller phân tích đầy đủ dependency. |
+| `src/utils/inprocess.py` | Chạy feature ngay trong tiến trình (`run_inprocess`) và làm mới binding đường dẫn theo bản đồ ownership tường minh (`EXPLICIT_RUNTIME_PATH_BINDINGS` + dynamic registration), không quét globals hay đoán theo giá trị. |
+| `src/utils/process_exec.py` | Thực thi tiến trình con an toàn với `shell=False` (`resolve_executable`, `run_ide`, `run_system_command`, `open_windows_file`, và adapter giới hạn `run_cmd_script` cho tệp `.cmd`/`.bat`). |
+| `src/utils/multiline_input.py` | Bộ nhập liệu đa dòng dùng chung (`msvcrt.getwch()`, xóa/gộp ngược qua dòng, manual wrap, `/end` lưu, `/quit` hủy) cho `folder init-tree`, `prompt add`, `prompt edit --inline`. |
+| `src/utils/interactive_cli.py` | REPL với Tab Autocomplete đa tầng và lịch sử `.mod_history` theo chính sách **persist-by-allowlist** fail-closed (chặn inline `--flag=val` và `--info`/`--help` trên token lạ; lọc & ghi đè nguyên tử khi nạp). |
+| `src/utils/errors.py` | Hệ thống exception chuẩn hóa (`ModCLIError`, `InvalidTypeError`, `InvalidActionError`, `MissingActionError`). |
+| `src/configs/` | `app_paths.py`, `setup_config.py`, `paths.py`, `build_profile.py`, `version.py`. |
+| `src/contents/` | Tài nguyên chỉ đọc: `help.txt`, `app_features.yml`, `statuses.txt`, `note.txt`. |
+| `src/features/` | Các module nghiệp vụ độc lập (gồm `monitor/`, `gist/`, `notify/`, `sync_to_gdrive/`, `dev/`, `cloudflare/`, `lock_keyboard/`, `release/` và các script đơn lẻ). |
 
-- Command có trong dispatcher.
-- Command có handler rõ ràng.
-- Script con validate input.
-- Command có mô tả trong `help.txt`.
-- Command có mô tả trong `app_features.yml`.
-- Command lỗi có thông báo dễ hiểu.
-- Path/config local không hardcode nếu có thể đưa vào `.env`.
-- Feature có ví dụ sử dụng.
-- Nếu có thao tác xóa/ghi đè, có kiểm tra hoặc xác nhận.
-- Thay đổi đã được commit và push lên remote repo.
+---
+
+## 3. Cô Lập Dữ Liệu 2 Tầng (`src/configs/app_paths.py`)
+
+- **`BUNDLE_DIR` (Read-Only):** `sys._MEIPASS` (`_internal/`) khi đóng gói hoặc thư mục gốc repo khi chạy Dev Mode (`src/contents/`, `data/media/audio/`).
+- **`USER_DATA_DIR` (Read-Write):** Mặc định `%APPDATA%\ModCLI` (ghi đè qua `MOD_DATA_DIR` khi test/CI), lưu `setup-config.json`, `monitor-config.json`, `.env`, `.mod_history`, `open_aliases.json`, `gdrive_configs.json` và bản sao `note.txt` khi chỉnh sửa.
+
+---
+
+## 4. Dev Mode vs Packaged Mode (`src/configs/build_profile.py`)
+
+Ở Packaged Mode (`sys.frozen` hoặc `MOD_PACKAGED_MODE=1`):
+- Ẩn và chặn các lệnh bảo trì riêng của repo: `package`, `publish`, `production`, `compress` (không action), `git commit`/`remote`/`stash`/`drop`.
+- Giữ nguyên đầy đủ tính năng người dùng cuối: `compress folder`/`init-ignore`, `git dl-folder`/`dl-file`, `update`, `monitor`, `prompt`, `skill`, `mcp`, `file`, `folder`, `notify`, `gist`, `gdrive`, `lock-keyboard`...
+
+---
+
+## 5. Bảo Mật, An Toàn & Độ Tin Cậy
+
+- **CLI Monitor (`src/features/monitor/`):** Lưu SQLite WAL cục bộ (`mod_monitor.db`) gồm `type`, `action`, và tên `flag` **chỉ thuộc allowlist** (theo `(cmd_type, action)` + nhận diện flag có giá trị, fail-closed ở cả lúc chuẩn hóa lẫn lúc worker giải mã `from_dict`). Hỗ trợ `setup`, `start [-y]`, `stop [-y]`, `file-path`, `report [--format txt|md|html]`, `reset`.
+- **REPL History (`.mod_history`):** Chỉ lưu/nạp các câu lệnh trong allowlist an toàn fail-closed (chặn inline `--flag=val`, credential, tham số tự do nhạy cảm); tự lọc và ghi đè nguyên tử tệp lịch sử cũ khi nạp (không tạo backup plaintext).
+- **Thao tác file hàng loạt (`delete`, `keep`, `rename`):** Hỗ trợ `--dry-run` (không sửa filesystem kể cả khi kèm `-y`/`--yes`), kiểm tra chặt extension/prefix (không `glob`, chặn traversal/symlink/reparse point/tên thiết bị Windows), hỗ trợ `--` cho đối số bắt đầu bằng `-`, hiển thị kế hoạch thao tác và hỏi xác nhận `[y/N]`. `rename` dùng tên tạm ngẫu nhiên không va chạm, revalidate trước khi chạy và tự rollback kể cả khi gặp `KeyboardInterrupt` (mã thoát `130`).
+- **Auto-Update (`src/features/update_cli.py`):** So sánh phiên bản theo chuẩn **SemVer 2.0.0** (numeric prerelease, alphanumeric precedence, bỏ qua build metadata). Đối chiếu `SHA256SUMS.txt` trước khi giải nén/chạy. Cập nhật Portable kiểm tra reparse point/layout disjoint/không cho phép `MOD_DATA_DIR` nằm trong thư mục ứng dụng, dùng exclusive lock, ghi `recovery-state.json` nguyên tử trước & sau từng bước swap, parse chính xác phiên bản từ `mod.exe --version` kèm timeout hữu hạn, hỗ trợ reconciliation (`reconcile_interrupted_update`) và tự động rollback nếu thất bại (xem giới hạn Authenticode tại [`docs/SECURITY.md`](./docs/SECURITY.md)).
+- **Subprocess hardening:** Toàn bộ `shell=True` trong `src/` đã được thay bằng `shell=False` với argument list tường minh qua `src/utils/process_exec.py`.
+
+---
+
+## 6. Kiểm Thử, CI & Đóng Gói
+
+- **Tests (`tests/`):** 14 tệp `unittest` bao phủ config, in-process/profile, lock-keyboard, packaging, release pipeline, git download, git remote, init-folder-tree, prompt, monitor, skill add, update CLI, hardening P0–P1 (`tests/test_hardening_p0_p1.py`) và command catalog/SSOT (`tests/test_command_catalog.py`).
+- **Windows CI (`.github/workflows/ci-windows.yml`):** `windows-latest`, Python 3.12, `compileall`, `scripts/sync_command_docs.py --check`, `unittest` với `MOD_DATA_DIR` cô lập, `doctor` ở Dev & Packaged Mode, build `packaging/build_onedir.ps1` và smoke test `dist\ModCLI\mod.exe`.
+- **Release Pipeline (`src/features/release/`):** `mod package`, `mod publish`, `mod production` (PyInstaller `--onedir` + Inno Setup 6 + Portable `.zip` + `SHA256SUMS.txt` + frozen smoke test).
+
+---
+
+## 7. Tài Liệu Liên Quan
+
+- [`README.md`](./README.md) — Hướng dẫn cài đặt và sử dụng tổng quan.
+- [`docs/SECURITY.md`](./docs/SECURITY.md) — Chi tiết bảo mật, giới hạn `.env` plaintext và Authenticode.
+- [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) — Bối cảnh kiến trúc cho AI Coding Agent.
+
+<!-- BEGIN GENERATED ARCH METRICS -->
+- **Version:** `v3.0.1`
+- **Entry point (`src/main.py`):** `228` dòng
+- **Command Catalog (`src/configs/commands.py`):** `35` canonical types · `35` handlers · `61` static lazy loaders
+- **Test Suite (`tests/`):** `14` test files · `175` test methods
+<!-- END GENERATED ARCH METRICS -->

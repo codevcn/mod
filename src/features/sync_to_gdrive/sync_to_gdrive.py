@@ -294,8 +294,8 @@ def list_directories(target_path, remote_name, is_deep=False, is_file=False):
 
 def display_auth_guide():
     subprocess.Popen(
-        ["notepad", AUTH_GUIDE_FILE],
-        shell=True,
+        ["notepad.exe", str(AUTH_GUIDE_FILE)],
+        shell=False,
     )
     sys.exit(0)
 

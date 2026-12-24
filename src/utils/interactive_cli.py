@@ -1,5 +1,6 @@
 import sys
 import os
+import re
 import shlex
 from pathlib import Path
 from typing import Callable, Optional
@@ -15,6 +16,16 @@ if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 from configs.build_profile import filter_actions_for_profile, is_type_allowed_in_profile
+from configs.commands import (
+    HISTORY_ALLOWED_FLAGS_BY_COMMAND as _HISTORY_ALLOWED_FLAGS_BY_COMMAND,
+    HISTORY_DEFAULT_SAFE_ACTION_FLAGS as _HISTORY_DEFAULT_SAFE_ACTION_FLAGS,
+    HISTORY_SAFE_ACTIONS as _HISTORY_SAFE_ACTIONS,
+    HISTORY_SAFE_GLOBAL_FLAGS as _HISTORY_SAFE_GLOBAL_FLAGS,
+    HISTORY_SAFE_NO_ACTION_TYPES as _HISTORY_NO_ACTION_SAFE_TYPES,
+    HISTORY_SENSITIVE_FLAG_NAMES as _HISTORY_SENSITIVE_FLAG_NAMES,
+    TYPE_ACTION_MAP as _CATALOG_TYPE_ACTION_MAP,
+    TYPE_DESCRIPTIONS as _CATALOG_TYPE_DESCRIPTIONS,
+)
 from configs.paths import MOD_HISTORY_FILE_PATH
 from configs.version import get_version_info
 
@@ -29,108 +40,10 @@ class Colors:
     RED = "\033[91m"
     MAGENTA = "\033[95m"
 
-# Danh mục Type và danh sách Action tương ứng (được sắp xếp A-Z)
-TYPE_ACTION_MAP = {
-    "aroidkeep": [],
-    "code": ["ext", "js", "nestjs", "py", "test", "ts", "ts-template", "ws"],
-    "compress": ["folder", "init-ignore"],
-    "dev": [
-        "aroid-control",
-        "aroid-ctrl",
-        "aroid-keep",
-        "aroid-scrcpy",
-        "aroid-shut",
-        "scrcpy-exit",
-        "scrcpy-quit",
-    ],
-    "doctor": [],
-    "edit": ["agy-mcp-conf", "claude-mcp-conf", "codex-mcp-conf", "note", "ssh", "ssh-conf", "to"],
-    "file": ["add-src", "create", "delete", "keep", "open", "open-src", "rename"],
-    "find": ["file", "folder"],
-    "folder": ["cr-linear", "create", "dld-path", "init-tree", "merge", "tree"],
-    "gdrive": ["del-fd", "dl", "guide", "link", "list", "remote", "reset", "sync", "url"],
-    "gist": ["audit", "create", "delete", "get", "list", "rate", "reset", "update"],
-    "git": ["commit", "dl-file", "dl-folder", "drop", "remote", "stash"],
-    "keep": [],
-    "list": [],
-    "lock-keyboard": [],
-    "ls": [],
-    "mcp": ["open-config", "set"],
-    "monitor": ["file-path", "report", "reset", "setup", "start", "stop"],
-    "notify": ["channels", "config", "send", "test"],
-    "open": [
-        "add",
-        "agy-mcp-conf",
-        "agy-skills",
-        "appdata",
-        "clau-mcp-conf",
-        "clau-skills",
-        "codex-mcp-conf",
-        "codex-skills",
-        "env",
-        "file",
-        "list",
-        "mcp",
-        "rm",
-        "skills",
-        "src-files",
-        "ssh-conf",
-        "ws",
-    ],
-    "package": [],
-    "paths": [],
-    "print": ["curl", "dir", "note", "os", "pc-power", "stts", "ws"],
-    "production": [],
-    "prompt": ["add", "copy", "edit", "list", "ls", "open", "print", "seek"],
-    "proxy": ["test"],
-    "publish": [],
-    "py": ["env"],
-    "run": ["gen-qr", "keep-awake", "keep-screen", "lock-keyboard", "srt-count-line", "unikey"],
-    "seek": [],
-    "setup-config": ["edit", "path", "reset", "secrets", "set", "show", "unset", "wizard"],
-    "skill": ["add", "commit", "find", "git-commit", "import", "list", "list-project", "list-prj", "ls", "ls-prj", "ls-project", "off-invo", "off-invocation", "on-invo", "on-invocation", "open", "p", "prj", "project", "remove", "rm", "search", "set"],
-    "toast": ["--syntax"],
-    "tunnel": [],
-    "update": [],
-}
+# Danh mục Type, Action và mô tả dẫn xuất trực tiếp từ Single Source of Truth `configs.commands`.
+TYPE_ACTION_MAP: dict[str, list[str]] = {k: list(v) for k, v in _CATALOG_TYPE_ACTION_MAP.items()}
 
-TYPE_DESCRIPTIONS = {
-    "open": "Mở thư mục dự án, tài nguyên hệ thống hoặc đường dẫn bất kỳ trong Explorer",
-    "code": "Mở các dự án, template, workspace trong IDE",
-    "compress": "Nén toàn bộ dự án hoặc nén thư mục theo cấu hình JSON",
-    "file": "Thao tác xử lý file (create, open, open-src, add-src, rename, delete, keep)",
-    "find": "Tìm kiếm file hoặc folder trong project theo tên tối ưu",
-    "folder": "Thao tác xử lý folder (create, cr-linear, dld-path, init-tree, merge, tree)",
-    "run": "Thực thi các script tiện ích (unikey, gen-qr, keep-awake...)",
-    "git": "Tự động hóa các thao tác Git (commit & push, download, stash, drop, remote)",
-    "gdrive": "Quản lý và đồng bộ Google Drive qua rclone",
-    "gist": "Quản lý CRUD và kiểm toán dung lượng GitHub Gist",
-    "edit": "Mở và chỉnh sửa nhanh cấu hình hoặc profile PowerShell",
-    "notify": "Gửi thông báo qua các kênh ntfy (mặc định), Telegram, Toast...",
-    "dev": "Các công cụ hỗ trợ lập trình viên & kiểm thử thiết bị (Android ADB...)",
-    "aroidkeep": "Giữ màn hình Android luôn sáng khi sạc qua ADB (alias của 'mod dev aroid-keep')",
-    "print": "In thông tin cấu hình hệ thống, cURL, status, lệnh hữu ích",
-    "tunnel": "Mở Cloudflare Quick Tunnel cho cổng cục bộ",
-    "proxy": "Kiểm tra kết nối và tính hợp lệ của proxy",
-    "mcp": "Thiết lập và copy các thư mục MCP",
-    "skill": "Thiết lập, thêm mới và quản lý các thư mục Skill AI từ kho lưu trữ",
-    "toast": "Gửi Windows Toast notification kèm âm thanh tùy chỉnh",
-    "py": "Thiết lập môi trường ảo Python (venv) cho dự án",
-    "keep": "Giữ màn hình Windows luôn sáng (alias rút gọn của 'run keep-screen')",
-    "lock-keyboard": "Khóa/mở khóa bàn phím tạm thời trên Windows 11 (alias của 'run lock-keyboard')",
-    "paths": "In danh sách các đường dẫn cấu hình tập trung (đọc từ setup-config.json)",
-    "setup-config": "Thiết lập & quản lý cấu hình đường dẫn, API tokens lưu trong setup-config.json",
-    "monitor": "Thiết lập, tạm ngưng/tiếp tục, kiểm tra, phân tích và báo cáo lịch sử sử dụng Mod CLI (`mod_monitor.db`)",
-    "prompt": "Quản lý, tìm kiếm, thêm mới và copy nhanh thư viện prompt từ prompts.txt",
-    "seek": "Tìm kiếm các nhóm lệnh (type) và hành động (action) kèm ý nghĩa theo từ khóa",
-    "list": "Liệt kê danh sách tất cả các type và action hiện có (hỗ trợ cờ -k/--key)",
-    "ls": "Liệt kê danh sách tất cả các type và action hiện có (alias của 'list')",
-    "doctor": "Kiểm tra sức khỏe môi trường, dependencies và đồng bộ nội bộ của Mod CLI",
-    "update": "Kiểm tra bản phát hành mới nhất trên GitHub Releases, đối chiếu SHA-256 và cập nhật Mod CLI",
-    "package": "Đóng gói bản Production (PyInstaller, Inno Setup, Portable & Smoke Test) [Dev Mode]",
-    "publish": "Commit, gắn tag SemVer & phát hành GitHub Release [Dev Mode]",
-    "production": "Chạy trọn gói đóng gói & xuất bản GitHub Release tuần tự [Dev Mode]",
-}
+TYPE_DESCRIPTIONS: dict[str, str] = dict(_CATALOG_TYPE_DESCRIPTIONS)
 
 SORTED_TYPES = sorted(TYPE_ACTION_MAP.keys())
 MAX_HISTORY_ITEMS = 200
@@ -144,38 +57,132 @@ def get_type_action_map() -> dict[str, list[str]]:
         if is_type_allowed_in_profile(t)
     }
 
+# Persist-by-allowlist cho lịch sử REPL (.mod_history) — dẫn xuất từ `configs.commands`.
+# Các cờ nhạy cảm và cờ toàn cục an toàn được dẫn xuất trực tiếp từ `configs.commands`.
+_HISTORY_SECRET_VALUE_RE = re.compile(
+    r"(?i)(?:"
+    r"gh[pousr]_[A-Za-z0-9_]{12,}|"
+    r"github_pat_[A-Za-z0-9_]{12,}|"
+    r"sk-[A-Za-z0-9_-]{12,}|"
+    r"AIza[0-9A-Za-z_-]{12,}|"
+    r"bearer\s+\S+|"
+    r"://[^/\s:@]+:[^/\s@]+@|"
+    r"(?:\d{1,3}\.){3}\d{1,3}:\d{1,5}:[^\s:]+:[^\s:]+"
+    r")"
+)
+
+
+def is_safe_history_command(line: str) -> bool:
+    """
+    Chính sách persist-by-allowlist cho `.mod_history`:
+    chỉ cho phép lưu/nạp các lệnh đã được phân loại an toàn, không chứa bí mật hay dữ liệu nhạy cảm.
+    """
+    clean = (line or "").strip()
+    if not clean or any(ch in clean for ch in ("\r", "\n", "\x00")):
+        return False
+    if clean.lower() in ("q", "quit", "exit", "cls", "clear", "h", "help"):
+        return False
+    if _HISTORY_SECRET_VALUE_RE.search(clean):
+        return False
+
+    try:
+        tokens = shlex.split(clean, posix=False)
+    except ValueError:
+        return False
+    if tokens and tokens[0].lower() == "mod":
+        tokens = tokens[1:]
+    if not tokens:
+        return False
+
+    for tok in tokens:
+        if tok.startswith("-"):
+            # Fail-closed: từ chối mọi flag có gắn giá trị inline (`--flag=value`)
+            if "=" in tok:
+                return False
+            flag_name = tok.strip().lower()
+            if flag_name in _HISTORY_SENSITIVE_FLAG_NAMES:
+                return False
+
+    # Flag toàn cục đứng một mình
+    if len(tokens) == 1 and tokens[0].lower() in _HISTORY_SAFE_GLOBAL_FLAGS:
+        return True
+
+    cmd_type = tokens[0].strip().lower()
+    non_flag = [t for t in tokens if not t.startswith("-")]
+    flag_names = {t.strip().lower() for t in tokens if t.startswith("-")}
+
+    # --info / --des / --help CHỈ hợp lệ trên (type) hoặc (type, known_action) thuộc SSOT bất biến
+    if flag_names and flag_names.issubset({"--info", "--des", "--help"}) and cmd_type in _CATALOG_TYPE_ACTION_MAP:
+        if len(non_flag) == 1:
+            return True
+        if len(non_flag) == 2:
+            known_actions = {a.lower() for a in _CATALOG_TYPE_ACTION_MAP.get(cmd_type, ())}
+            return non_flag[1].strip().lower() in known_actions
+        return False
+
+    cmd_allowed_flags = _HISTORY_ALLOWED_FLAGS_BY_COMMAND.get(cmd_type)
+    if cmd_type in _HISTORY_NO_ACTION_SAFE_TYPES:
+        return len(non_flag) == 1 and flag_names.issubset(cmd_allowed_flags or frozenset({"--info", "--des", "--help"}))
+
+    if cmd_allowed_flags is not None and len(non_flag) == 1 and cmd_type in _CATALOG_TYPE_ACTION_MAP:
+        return flag_names.issubset(cmd_allowed_flags)
+
+    safe_actions = _HISTORY_SAFE_ACTIONS.get(cmd_type)
+    if not safe_actions or len(non_flag) < 2:
+        return False
+
+    action = non_flag[1].strip().lower()
+    if action not in safe_actions:
+        return False
+
+    # Chỉ lưu lệnh an toàn không mang đối số dữ liệu tự do (đặc biệt tránh lưu đường dẫn/secret)
+    if len(non_flag) > 2:
+        return False
+    return flag_names.issubset(_HISTORY_DEFAULT_SAFE_ACTION_FLAGS)
+
+
+def _atomic_write_history(history_path: Path, items: list[str]) -> None:
+    history_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = history_path.with_name(f".{history_path.name}.tmp.{os.getpid()}")
+    with open(tmp_path, "w", encoding="utf-8", newline="\n") as f:
+        if items:
+            f.write("\n".join(items) + "\n")
+    os.replace(tmp_path, history_path)
+
+
 def load_history() -> list[str]:
-    """Nạp lịch sử lệnh từ file .mod_history."""
+    """Nạp `.mod_history`, lọc bỏ mọi dòng cũ không đạt allowlist và ghi đè nguyên tử nếu có dòng unsafe."""
     try:
         history_path = Path(MOD_HISTORY_FILE_PATH)
         if not history_path.exists():
             return []
         with open(history_path, "r", encoding="utf-8", errors="replace") as f:
-            lines = [line.strip() for line in f if line.strip()]
-            return lines[-MAX_HISTORY_ITEMS:]
+            raw_lines = [line.strip() for line in f if line.strip()]
+        safe_lines = [line for line in raw_lines if is_safe_history_command(line)]
+        trimmed = safe_lines[-MAX_HISTORY_ITEMS:]
+        if len(safe_lines) != len(raw_lines):
+            # Loại bỏ các dòng không an toàn khỏi tệp lịch sử ngay khi nạp (không tạo backup plaintext)
+            _atomic_write_history(history_path, trimmed)
+        return trimmed
     except Exception:
         return []
 
+
 def save_history(history: list[str]) -> None:
-    """Lưu danh sách lịch sử lệnh vào file .mod_history."""
+    """Lưu danh sách lịch sử lệnh an toàn vào file `.mod_history` bằng atomic replace."""
     try:
         history_path = Path(MOD_HISTORY_FILE_PATH)
-        history_path.parent.mkdir(parents=True, exist_ok=True)
-        items = history[-MAX_HISTORY_ITEMS:]
-        with open(history_path, "w", encoding="utf-8") as f:
-            f.write("\n".join(items) + "\n")
+        items = [line.strip() for line in history if is_safe_history_command(line)][-MAX_HISTORY_ITEMS:]
+        _atomic_write_history(history_path, items)
     except Exception:
         pass
 
+
 def append_history(history: list[str], line: str) -> None:
-    """Thêm một câu lệnh vào lịch sử và lưu ra file nếu thỏa điều kiện."""
+    """Thêm một câu lệnh vào lịch sử CHỈ khi vượt qua allowlist an toàn."""
     clean_line = line.strip()
-    if not clean_line:
+    if not is_safe_history_command(clean_line):
         return
-    # Bỏ qua các lệnh điều khiển session
-    if clean_line.lower() in ("q", "quit", "exit", "cls", "clear", "h", "help"):
-        return
-    # Bỏ qua nếu trùng lặp liền kề
     if history and history[-1] == clean_line:
         return
     history.append(clean_line)

@@ -1,5 +1,5 @@
 import os
-import subprocess
+from pathlib import Path
 import sys
 
 os.environ.setdefault("PYTHONIOENCODING", "utf-8")
@@ -8,26 +8,29 @@ if hasattr(sys.stdout, "reconfigure"):
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
+_SRC_DIR = str(Path(__file__).resolve().parents[1])
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
+
+from utils.process_exec import run_system_command  # noqa: E402
+
 def get_systeminfo_output():
     try:
-        output = subprocess.check_output("systeminfo", shell=True, encoding="utf-8")
-        return output
+        return run_system_command(["systeminfo"], encoding="utf-8")
     except Exception as e:
         print(f"\033[91m❌ Lỗi khi chạy systeminfo:\033[0m {e}")
         return ""
 
 def get_cpu_output():
     try:
-        output = subprocess.check_output("wmic cpu get name", shell=True, encoding="utf-8")
-        return output
+        return run_system_command(["wmic", "cpu", "get", "name"], encoding="utf-8")
     except Exception as e:
         print(f"\033[91m❌ Lỗi khi chạy wmic cpu get name:\033[0m {e}")
         return ""
 
 def get_ipconfig_output():
     try:
-        output = subprocess.check_output("ipconfig", shell=True, encoding="utf-8")
-        return output
+        return run_system_command(["ipconfig"], encoding="utf-8")
     except Exception as e:
         print(f"\033[91m❌ Lỗi khi chạy ipconfig:\033[0m {e}")
         return ""

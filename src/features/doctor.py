@@ -296,9 +296,16 @@ def check_paths_and_registry(verbose: bool = False) -> list[tuple[str, str, str]
         results.append(("INFO", "  └─ Tùy chọn chưa đặt", ", ".join(unset_vars)))
 
     try:
+        from configs.commands import validate_command_catalog
+        from features.registry import FEATURE_LOADERS
+        from utils.command_handlers import COMMAND_HANDLERS
         from utils.errors import VALID_TYPES
         from utils.interactive_cli import TYPE_ACTION_MAP, TYPE_DESCRIPTIONS
 
+        catalog_errors = validate_command_catalog(
+            known_loaders=FEATURE_LOADERS.keys(),
+            registered_handlers=COMMAND_HANDLERS.keys(),
+        )
         valid_set = set(VALID_TYPES)
         map_set = set(TYPE_ACTION_MAP.keys())
         desc_set = set(TYPE_DESCRIPTIONS.keys())
@@ -307,10 +314,14 @@ def check_paths_and_registry(verbose: bool = False) -> list[tuple[str, str, str]
         missing_in_valid = sorted(map_set - valid_set)
         missing_in_desc = sorted(map_set - desc_set)
 
-        if not missing_in_map and not missing_in_valid and not missing_in_desc:
-            results.append(("OK", "Đồng bộ Type Registry", f"VALID_TYPES ({len(valid_set)}) ↔ interactive_cli ({len(map_set)}) khớp"))
+        if not catalog_errors and not missing_in_map and not missing_in_valid and not missing_in_desc:
+            results.append((
+                "OK",
+                "Đồng bộ Type Registry",
+                f"SSOT commands ({len(map_set)}) ↔ handlers ({len(COMMAND_HANDLERS)}) ↔ VALID_TYPES ({len(valid_set)}) ↔ loaders ({len(FEATURE_LOADERS)}) khớp",
+            ))
         else:
-            diffs = []
+            diffs = list(catalog_errors)
             if missing_in_map:
                 diffs.append(f"VALID_TYPES thừa: {missing_in_map}")
             if missing_in_valid:

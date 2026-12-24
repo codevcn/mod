@@ -96,7 +96,8 @@ production        :to run 'package' and 'publish' sequentially with a single con
    claude-mcp-conf:edit Claude Code MCP config file in notepad.
 ## git:
    commit -m "msg":add all files and commit with a message and push with upstream.
-   remote         :print git remote URL (git remote -v).
+   remote [--open]:print git remote URL (git remote -v); with `--open`, open the repository in default browser (prompts to select if multiple remotes exist).
+                  // Example: mod git remote --open
    dl-folder <url> [dest] [-d, --dest <path>] [-p, --pick]
                   :download folder and all its contents recursively from GitHub repo (without .git). Prompts to choose destination folder on your PC when `[dest]` is omitted.
                   // Example: mod git dl-folder "https://github.com/obra/superpowers/tree/main/skills/systematic-debugging"
@@ -145,15 +146,15 @@ production        :to run 'package' and 'publish' sequentially with a single con
                   // Example: mod file open
                   // Example: mod file open-src
                   // Example: mod file open -c
-   rename <folder_path> [prefix]
-                  :rename files in specified folder with specified prefix.
-                  // Example: mod file rename "D:/D-Documents/Làm về TikTok" "tiktok"
-   delete <folder_path> <ext1,ext2,...>
-                  :delete files in specified folder with specified extensions (comma-separated).
-                  // Example: mod file delete "D:/D-Documents/Làm về TikTok" "txt,jpg,png"
-   keep <folder_path> <ext>
-                  :keep files in specified folder with specified extension, delete others.
-                  // Example: mod file keep "D:/D-Documents/Làm về TikTok" "png"
+   rename <folder_path> [prefix] [--dry-run] [-y, --yes]
+                  :rename files in specified folder with specified prefix (supports preview with --dry-run, confirmation [y/N], non-colliding temp names and rollback on error).
+                  // Example: mod file rename "D:/D-Documents/Làm về TikTok" "tiktok" --dry-run
+   delete <folder_path> <ext1,ext2,...> [--dry-run] [-y, --yes]
+                  :delete files in specified folder with specified extensions (comma-separated, supports --dry-run and [y/N] confirmation).
+                  // Example: mod file delete "D:/D-Documents/Làm về TikTok" "txt,jpg,png" --dry-run
+   keep <folder_path> <ext> [--dry-run] [-y, --yes]
+                  :keep files in specified folder with specified extension, delete others (supports --dry-run and [y/N] confirmation).
+                  // Example: mod file keep "D:/D-Documents/Làm về TikTok" "png" --dry-run
 ## folder:
    cr-linear <path> [--content, -c <text>] [--file, -f] [--folder, -d]
                   :linearly create folder or file path with missing parent folders.
@@ -519,3 +520,42 @@ The command `mod file delete "D:/path" "txt,jpg"` will delete files with specifi
 The command `mod gdrive list "mac_sync" -d` will list all folders recursively.
 The command `mod gdrive dl "https://example.com/file.zip"` will download file to current directory.
 ===========================================
+
+# === BEGIN GENERATED COMMAND INDEX ===
+# Auto-generated from src/configs/commands.py (v3.0.1, 35 types, 61 loaders)
+  aroidkeep       [no_action] : (no action)
+  code            [optional_action] : ext, js, nestjs, py, test, ts, ts-template, ws
+  compress        [optional_action:packaged_required] : folder, init-ignore
+  dev             [required_action] : aroid-control, aroid-ctrl, aroid-keep, aroid-scrcpy, aroid-shut, scrcpy-exit, scrcpy-quit
+  doctor          [no_action] : (no action)
+  edit            [required_action] : agy-mcp-conf, claude-mcp-conf, codex-mcp-conf, note, ssh, ssh-conf, to, clau-mcp-conf
+  file            [required_action] : add-src, create, delete, keep, open, open-src, rename, open-source
+  find            [required_action] : file, folder
+  folder          [required_action] : cr-linear, create, dld-path, init-tree, merge, tree
+  gdrive          [optional_action] : del-fd, dl, guide, link, list, remote, reset, sync, url
+  gist            [required_action] : audit, create, delete, get, list, rate, reset, update
+  git             [required_action] : commit, dl-file, dl-folder, drop, remote, stash, dld-file, dld-folder, download-file, download-folder, drop-stash, stashes
+  keep            [no_action] : (no action)
+  list            [no_action] : (no action)
+  lock-keyboard   [optional_action] : launchers, lock, status, toggle, unlock
+  ls              [no_action] : (no action)
+  mcp             [required_action] : open-config, set
+  monitor         [required_action] : file-path, report, reset, setup, start, stop
+  notify          [required_action] : channels, config, send, test
+  open            [optional_action] : add, agy-mcp-conf, agy-skills, appdata, clau-mcp-conf, clau-skills, codex-mcp-conf, codex-skills, env, file, list, mcp, rm, skills, src-files, ssh-conf, ws, aliases, del, ls, mcps, remove, skill, source-file, source-files, src-file
+  package         [no_action] : (no action)
+  paths           (alias: path) [no_action] : (no action)
+  print           [required_action] : curl, dir, note, os, pc-power, stts, ws
+  production      [no_action] : (no action)
+  prompt          [required_action] : add, copy, edit, list, ls, open, print, seek
+  proxy           [required_action] : test
+  publish         [no_action] : (no action)
+  py              [required_action] : env
+  run             [required_action] : gen-qr, keep-awake, keep-screen, lock-keyboard, srt-count-line, unikey
+  seek            [no_action] : (no action)
+  setup-config    [optional_action] : edit, path, reset, secrets, set, show, unset, wizard, env, list, ls, paths, secret
+  skill           [required_action] : add, commit, find, git-commit, import, list, list-project, list-prj, ls, ls-prj, ls-project, off-invo, off-invocation, on-invo, on-invocation, open, p, prj, project, remove, rm, search, set
+  toast           [optional_action] : --syntax
+  tunnel          [optional_action] : (no action)
+  update          [no_action] : (no action)
+# === END GENERATED COMMAND INDEX ===

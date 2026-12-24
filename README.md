@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/codevcn/mod/releases/latest">
-    <img src="https://img.shields.io/badge/release-v3.0.0-0f172a?style=flat-square&logo=github" alt="Release v3.0.0">
+    <img src="https://img.shields.io/badge/release-v3.0.1-0f172a?style=flat-square&logo=github" alt="Latest release v3.0.1">
   </a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20(x64)-0078D6?style=flat-square&logo=windows" alt="Windows x64">
   <img src="https://img.shields.io/badge/python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12+">
@@ -28,11 +28,12 @@
 
 ## Tính Năng Nổi Bật
 
-- **Đóng gói độc lập cho người dùng cuối (Standalone Windows Installer):** Phát hành dưới dạng PyInstaller `--onedir` (`mod.exe` + worker nền `modw.exe`) kèm bộ cài Inno Setup (`ModCLI-Setup-v3.0.0.exe`) — chạy ngay không cần cài sẵn Python.
+- **Đóng gói độc lập cho người dùng cuối (Standalone Windows Installer):** Phát hành dưới dạng PyInstaller `--onedir` (`mod.exe` + worker nền `modw.exe`) kèm bộ cài Inno Setup (`ModCLI-Setup-v<version>.exe`, phiên bản hiện hành `v3.0.1`).
 - **Cô lập cấu hình 2 tầng (Zero Hardcoded Paths):** Toàn bộ tài nguyên chỉ đọc nằm trong gói cài đặt, còn cấu hình người dùng (`setup-config.json`, `.env`, `.mod_history`, alias, note) lưu tách biệt trong `%APPDATA%\ModCLI` và quản lý qua `mod setup-config`.
-- **Điều phối In-Process & REPL thông minh:** Hơn 50 entrypoint tính năng đăng ký tĩnh trong `features/registry.py`, chạy trực tiếp trong tiến trình với Tab Autocomplete đa tầng và lịch sử phím `↑`/`↓`.
-- **Quản lý AI Skills & MCP Servers:** Cài đặt và bật/tắt tự động gọi cho `.agents/skills` theo project hoặc Global AI Agent (`Antigravity`, `OpenAI Codex`, `Claude Code`), quản lý file cấu hình MCP.
-- **Tự động hóa Git, GitHub Gist & Google Drive:** Tải folder/file đơn lẻ từ GitHub không cần clone (`mod git dl-folder` / `dl-file`), quản lý & kiểm toán dung lượng GitHub Gist (`mod gist`), đồng bộ/chia sẻ link Google Drive (`mod gdrive`).
+- **Điều phối In-Process & REPL thông minh:** 61 entrypoint tính năng đăng ký tĩnh trong `features/registry.py`, chạy trực tiếp trong tiến trình với Tab Autocomplete đa tầng và lịch sử an toàn theo allowlist (`↑`/`↓`).
+- **Quản lý AI Skills, MCP & Prompts:** Cài đặt và bật/tắt tự động gọi cho `.agents/skills` theo project hoặc Global AI Agent (`Antigravity`, `OpenAI Codex`, `Claude Code`), quản lý file cấu hình MCP và quản lý thư viện prompt (`mod prompt`).
+- **CLI Monitor cục bộ (Local Telemetry):** Theo dõi tần suất dùng từng `type`, `action` và flag theo allowlist (không lưu giá trị nhạy cảm), ghi nền bất đồng bộ vào SQLite (`mod monitor setup/start/stop/file-path/report/reset`) và xuất báo cáo `txt` / `md` / `html` offline.
+- **Tự động hóa Git, GitHub Gist & Google Drive:** Mở repository trên trình duyệt (`mod git remote --open`), tải folder/file đơn lẻ từ GitHub không cần clone (`mod git dl-folder` / `dl-file`), quản lý & kiểm toán dung lượng GitHub Gist (`mod gist`), đồng bộ/chia sẻ link Google Drive (`mod gdrive`).
 - **Tiện ích Hệ điều hành & Developer:** Khóa bàn phím Win32 `WH_KEYBOARD_LL` kèm `.bat` launcher chạy độc lập (`mod lock-keyboard`), thông báo đa kênh `ntfy` / `Telegram` / `Windows Toast` có âm thanh, giữ sáng màn hình, tạo mã QR PNG, tìm kiếm DFS cắt tỉa thư mục rác, nén thư mục có tiến độ `%` / `ETA` và điều khiển Android (`adb`, `scrcpy`).
 - **Tự chẩn đoán & Tự tài liệu hóa:** Kiểm tra sức khỏe toàn diện qua `mod doctor`, tra cứu chi tiết cú pháp với `--info` / `--help` hoặc tìm kiếm nhanh với `mod ls` / `mod seek`.
 
@@ -84,7 +85,7 @@
 
 ### Cách 1: Cài đặt cho người dùng cuối (Khuyến nghị)
 
-1. Tải về **`ModCLI-Setup-v3.0.0.exe`** (hoặc bản giải nén tay **`ModCLI-Portable-v3.0.0-win64.zip`**) từ [GitHub Releases](https://github.com/codevcn/mod/releases/latest).
+1. Tải về **`ModCLI-Setup-v<version>.exe`** (hoặc bản giải nén tay **`ModCLI-Portable-v<version>-win64.zip`**, bản phát hành mới nhất hiện là `v3.0.0`; working tree hiện ở `v3.0.1` chưa publish) từ [GitHub Releases](https://github.com/codevcn/mod/releases/latest).
 2. Chạy trình cài đặt:
    - Mặc định cài cho người dùng hiện tại tại `%LOCALAPPDATA%\Programs\ModCLI` (không yêu cầu quyền Admin), hoặc chọn cài cho mọi người dùng nếu chạy với quyền nâng cao.
    - Tích tùy chọn **Add Mod CLI install folder to PATH** (bật sẵn) để gọi lệnh `mod` ở mọi thư mục; tùy chọn thêm shortcut Desktop `unlock.bat` nếu dùng tính năng khóa bàn phím.
@@ -101,7 +102,7 @@
    ```
    Ví dụ kết quả mong đợi khi chạy `mod --version`:
    ```text
-   Mod CLI (mod) v3.0.0 - A modular automation and developer productivity CLI tool.
+   Mod CLI (mod) v3.0.1 - A modular automation and developer productivity CLI tool.
    ```
 
 ### Cách 2: Thiết lập phát triển từ mã nguồn (Dev Mode)
@@ -157,15 +158,21 @@ mod/
 │   │   ├── setup_config.py          # Schema & resolver cho setup-config.json
 │   │   ├── build_profile.py         # Tách hành vi Dev Mode vs Packaged Mode
 │   │   ├── paths.py                 # Xuất hằng số đường dẫn cho toàn bộ feature
-│   │   └── version.py               # Single Source of Truth cho phiên bản (`3.0.0`)
+│   │   ├── commands.py              # Single Source of Truth cho command/action/security metadata
+│   │   └── version.py               # Single Source of Truth cho phiên bản (`3.0.1`)
 │   ├── contents/                    # Dữ liệu Read-Only (help.txt, app_features.yml, note.txt...)
 │   ├── utils/
-│   │   ├── inprocess.py             # Chạy feature in-process & làm mới path bindings
-│   │   ├── interactive_cli.py       # REPL + Tab Autocomplete + history
+│   │   ├── command_handlers.py      # Declarative dispatcher & handler registry
+│   │   ├── desktop_ops.py           # Thao tác desktop/OS Windows (Explorer, IDE, Notepad, UniKey)
+│   │   ├── inprocess.py             # Chạy feature in-process & làm mới binding cấu hình đã đăng ký tường minh
+│   │   ├── process_exec.py          # Helper thực thi tiến trình an toàn (tránh `shell=True`)
+│   │   ├── multiline_input.py       # Trình nhập liệu đa dòng dùng chung (init-tree, prompt)
+│   │   ├── interactive_cli.py       # REPL + Tab Autocomplete + history allowlist
 │   │   ├── errors.py                # Hệ thống Exception & hiển thị lỗi thống nhất
 │   │   └── notifications/           # Adapter đa kênh (ntfy, telegram, toast)
 │   └── features/
-│       ├── registry.py              # Bảng đăng ký tĩnh 53 feature loaders cho PyInstaller
+│       ├── registry.py              # Bảng đăng ký tĩnh 61 feature loaders cho PyInstaller
+│       ├── monitor/                 # CLI Monitor (setup/start/stop/file-path/report/reset) + SQLite
 │       ├── system/                  # Helper nội bộ (_print_feature_description, _git, _statuses...)
 │       ├── lock_keyboard/           # Khóa bàn phím Win32 + launchers/*.bat dual-mode
 │       ├── sync_to_gdrive/          # Đồng bộ & tải file Google Drive (rclone / gdown)
@@ -264,10 +271,11 @@ Gõ `mod` không kèm tham số để mở REPL: hỗ trợ bắt phím thời g
 | `setup-config`, `paths`, `doctor`, `update` | Wizard & CLI quản lý `setup-config.json`, kiểm tra trạng thái đường dẫn, chẩn đoán hệ thống & tự cập nhật từ GitHub Releases |
 | `ls`, `list`, `seek` | Liệt kê tên lệnh (`mod ls -k <kw>`) hoặc tìm kiếm lệnh kèm giải thích (`mod seek <kw>`) |
 | `open`, `code`, `edit` | Mở thư mục hệ thống/IDE, quản lý alias đường dẫn cá nhân (`add`, `list`, `rm`, `<alias>`), mở file kèm Focus/Browser (`open file`) |
-| `file`, `folder`, `find` | Tạo/đổi tên/xóa/lọc đuôi file hàng loạt, tạo cây linear (`cr-linear`), merge thư mục, cấu hình Chrome downloads, tìm kiếm DFS cắt tỉa thư mục rác |
+| `file`, `folder`, `find` | Tạo/đổi tên/xóa/lọc đuôi file hàng loạt (`--dry-run`, `-y/--yes`, rollback cho `rename`), tạo cây linear (`cr-linear`), khởi tạo cấu trúc từ folder tree (`init-tree`), merge thư mục, cấu hình Chrome downloads, tìm kiếm DFS |
 | `compress` | `compress folder <path>` (tiến độ `%` / `ETA`, `.compressignore` / JSON config, hủy an toàn bằng `q`/`Esc`/`Ctrl+C`), `compress init-ignore`; Dev Mode có thêm `mod compress` nén cả repo |
-| `git`, `gist`, `gdrive` | Tải thư mục/file lẻ từ GitHub repo (`dl-folder`, `dl-file`); Dev Mode có `commit`, `stash`, `drop`, `remote`; CRUD & kiểm toán GitHub Gist; đồng bộ Google Drive qua `rclone` / `gdown` |
-| `skill`, `mcp` | Cài đặt AI Skills vào project (`.agents/skills`) hoặc Global Agent (`agy`, `codex`, `claude`, `all`), `add` từ thư mục/zip/rar, `import`, `find`, `list`, `on-invo` / `off-invo`, mở cấu hình MCP |
+| `git`, `gist`, `gdrive` | Tải thư mục/file lẻ từ GitHub repo (`dl-folder`, `dl-file`); Dev Mode có `commit`, `stash`, `drop`, `remote [--open]`; CRUD & kiểm toán GitHub Gist; đồng bộ Google Drive qua `rclone` / `gdown` |
+| `skill`, `mcp`, `prompt` | Cài đặt AI Skills vào project (`.agents/skills`) hoặc Global Agent (`agy`, `codex`, `claude`, `all`), `add` từ thư mục/zip/rar, `import`, `find`, `list`, `on-invo` / `off-invo`, mở cấu hình MCP; quản lý thư viện prompt (`ls`, `print`, `seek`, `add`, `open`, `edit [--inline]`, `copy`) |
+| `monitor` | Theo dõi tần suất sử dụng cục bộ bằng SQLite (`setup`, `start [-y]`, `stop [-y]`, `file-path`, `report [--format txt\|md\|html]`, `reset`) với flag allowlist & ghi nền không chặn |
 | `notify`, `toast` | Gửi thông báo `ntfy` (mặc định), `telegram`, Windows `toast` kèm âm thanh `.mp3`/`.wav` |
 | `lock-keyboard`, `keep`, `run` | Khóa/mở khóa bàn phím Windows (`lock`, `unlock`, `toggle`, `status`, `launchers`), giữ sáng màn hình (`keep`), tạo mã QR (`run gen-qr`), giữ server không ngủ (`run keep-awake`), đếm dòng `.srt`, mở UniKey |
 | `dev`, `aroidkeep`, `tunnel`, `proxy`, `py`, `print` | Điều khiển Android qua ADB & `scrcpy`, mở Cloudflare Quick Tunnel (`tunnel`), kiểm tra proxy (`proxy test`), tạo venv Python (`py env`), in cURL/OS/Power/Note |
@@ -311,13 +319,19 @@ $env:MOD_PACKAGED_MODE = "1"; python src/main.py doctor; Remove-Item Env:MOD_PAC
 | File test (`tests/`) | Phạm vi bao phủ |
 | :--- | :--- |
 | `tests/test_setup_config.py` | Phân giải đường dẫn 2 tầng, nạp `setup-config.json`, reload `paths` và không hardcode đường dẫn cá nhân |
-| `tests/test_inprocess_and_profile.py` | Điều phối in-process, toàn bộ 53 loaders trong `FEATURE_LOADERS`, lọc/chặn lệnh ở Packaged Mode và worker đóng gói |
+| `tests/test_inprocess_and_profile.py` | Điều phối in-process, toàn bộ 61 loaders trong `FEATURE_LOADERS`, lọc/chặn lệnh ở Packaged Mode và worker đóng gói |
 | `tests/test_lock_keyboard.py` | Mock Win32 Mutex/Event và kiểm tra vòng đời khóa/mở khóa/trạng thái mà không cài hook thật |
 | `tests/test_packaging_artifacts.py` | Kiểm tra tính hợp lệ file `.ico` và đồng bộ phiên bản giữa `version.py`, `modcli.spec` và `modcli.iss` |
 | `tests/test_release_pipeline.py` | Kiểm tra SemVer, đồng bộ/rollback version, AST spec/dependency audit, luồng `package`/`publish`/`production` và cô lập Packaged Mode |
 | `tests/test_git_download.py` | Kiểm tra `mod git dl-folder` / `dl-file`: hỏi thư mục lưu tương tác, hộp thoại Windows Explorer, `@alias`, tạo thư mục mới và truyền đích trực tiếp |
+| `tests/test_git_remote.py` | Kiểm tra `mod git remote [--open]`: normalize URL HTTPS/SSH, gộp trùng `fetch`/`push`, mở ngay khi 1 repo và menu chọn khi nhiều repo |
+| `tests/test_init_folder_tree.py` | Kiểm tra `mod folder init-tree`: trình nhập liệu đa dòng, parse Unicode/ASCII tree, tạo file rỗng và báo lỗi không ghi đè |
+| `tests/test_prompt_cli.py` | Kiểm tra `mod prompt`: `ls`/`list`/`print`/`seek`/`add`/`open`/`edit [--inline]`/`copy`, placeholder replacement và retry dòng `@@@` |
+| `tests/test_monitor.py` | Kiểm tra `mod monitor`: `setup`/`start`/`stop`/`file-path`/`report`/`reset`, fast-path khi tắt và ghi nền SQLite |
 | `tests/test_skill_add.py` | Kiểm tra `mod skill add`: nhận folder/zip/rar, chống Zip Slip, quét `SKILL.md` đơn & đa skill, chọn category từng skill và cờ `--category` |
-| `tests/test_update_cli.py` | Kiểm tra `mod update`: parse/so sánh SemVer, parse `SHA256SUMS.txt`, fallback API GitHub, từ chối sai SHA-256 và khởi chạy updater tách rời |
+| `tests/test_update_cli.py` | Kiểm tra `mod update`: SemVer 2.0.0 prerelease, parse `SHA256SUMS.txt`, fallback API GitHub, từ chối sai SHA-256 và updater giao dịch |
+| `tests/test_hardening_p0_p1.py` | Kiểm tra P0–P1: rollback updater thật trên Windows, không còn `shell=True`, metacharacters, `--dry-run`/`-y`/rollback `delete`/`keep`/`rename`, history/monitor allowlist, binding refresh an toàn, exit code `130` và YAML CI |
+| `tests/test_command_catalog.py` | Kiểm tra SSOT `configs/commands.py`, tính bất biến, declarative dispatcher `COMMAND_HANDLERS`, `src/main.py` mỏng (`<= 250` dòng), negative drift tests và `scripts/sync_command_docs.py` |
 
 ---
 
@@ -334,10 +348,53 @@ $env:MOD_PACKAGED_MODE = "1"; python src/main.py doctor; Remove-Item Env:MOD_PAC
 ## Bộ Nhận Diện Thương Hiệu & Tài Liệu Tham Khảo
 
 - **Bộ logo chính thức (Modular Grid Prompt):** Xem bản trình diễn tương tác tại [`docs/branding/logos/showcase.html`](./docs/branding/logos/showcase.html) (`mod open file "./docs/branding/logos/showcase.html" --browser`), cùng 8 biến thể SVG và app icon tại [`docs/branding/logos/`](./docs/branding/logos).
-- **Tài liệu kiến trúc & mở rộng:** [`ARCHITECTURE.md`](./ARCHITECTURE.md), [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md), [`docs/diagrams/system-architecture.html`](./docs/diagrams/system-architecture.html), [`.agent/skills/mod-cli-developer/SKILL.md`](./.agent/skills/mod-cli-developer/SKILL.md), [`.agent/skills/mod-release/SKILL.md`](./.agent/skills/mod-release/SKILL.md).
+- **Tài liệu bảo mật & kiến trúc:** [`docs/SECURITY.md`](./docs/SECURITY.md), [`ARCHITECTURE.md`](./ARCHITECTURE.md), [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md), [`docs/diagrams/system-architecture.html`](./docs/diagrams/system-architecture.html), [`.agent/skills/mod-cli-developer/SKILL.md`](./.agent/skills/mod-cli-developer/SKILL.md), [`.agent/skills/mod-release/SKILL.md`](./.agent/skills/mod-release/SKILL.md).
+- **Bảo mật bản phát hành:** Các gói cài đặt hiện có đối chiếu toàn vẹn **`SHA256SUMS.txt`** nhưng **chưa được ký số Authenticode**; token runtime lưu trong `%APPDATA%\ModCLI\.env` (xem chi tiết tại [`docs/SECURITY.md`](./docs/SECURITY.md)).
 
 ---
 
 ## Giấy Phép & Tác Quyền (License)
 
 Phát hành theo giấy phép **MIT License** — xem chi tiết toàn văn tại [`LICENSE`](./LICENSE). Copyright &copy; 2026 **codevcn**.
+
+<!-- BEGIN GENERATED COMMAND CATALOG -->
+> **Tự động sinh bởi `scripts/sync_command_docs.py` từ `src/configs/commands.py` — `v3.0.1` · `35` canonical types · `61` static lazy loaders · `14` test files (`175` test methods).**
+
+| Type | Aliases | Invocation | Actions | Packaged | Mô tả |
+| :--- | :--- | :--- | :--- | :---: | :--- |
+| `aroidkeep` | — | `no action` | *(no action)* | Yes | Giữ màn hình Android luôn sáng khi sạc qua ADB (alias của 'mod dev aroid-keep') |
+| `code` | — | `optional action` | `ext`, `js`, `nestjs`, `py`, `test`, `ts`, `ts-template`, `ws` | Yes | Mở các dự án, template, workspace trong IDE |
+| `compress` | — | `optional action (packaged: required)` | `folder`, `init-ignore` | Yes | Nén toàn bộ dự án hoặc nén thư mục theo cấu hình JSON |
+| `dev` | — | `required action` | `aroid-control`, `aroid-ctrl`, `aroid-keep`, `aroid-scrcpy`, `aroid-shut`, `scrcpy-exit`, `scrcpy-quit` | Yes | Các công cụ hỗ trợ lập trình viên & kiểm thử thiết bị (Android ADB...) |
+| `doctor` | — | `no action` | *(no action)* | Yes | Kiểm tra sức khỏe môi trường, dependencies và đồng bộ nội bộ của Mod CLI |
+| `edit` | — | `required action` | `agy-mcp-conf`, `claude-mcp-conf`, `codex-mcp-conf`, `note`, `ssh`, `ssh-conf`, `to` (+ aliases: `clau-mcp-conf`) | Yes | Mở và chỉnh sửa nhanh cấu hình hoặc profile PowerShell |
+| `file` | — | `required action` | `add-src`, `create`, `delete`, `keep`, `open`, `open-src`, `rename` (+ aliases: `open-source`) | Yes | Thao tác xử lý file (create, open, open-src, add-src, rename, delete, keep) |
+| `find` | — | `required action` | `file`, `folder` | Yes | Tìm kiếm file hoặc folder trong project theo tên tối ưu |
+| `folder` | — | `required action` | `cr-linear`, `create`, `dld-path`, `init-tree`, `merge`, `tree` | Yes | Thao tác xử lý folder (create, cr-linear, dld-path, init-tree, merge, tree) |
+| `gdrive` | — | `optional action` | `del-fd`, `dl`, `guide`, `link`, `list`, `remote`, `reset`, `sync`, `url` | Yes | Quản lý và đồng bộ Google Drive qua rclone |
+| `gist` | — | `required action` | `audit`, `create`, `delete`, `get`, `list`, `rate`, `reset`, `update` | Yes | Quản lý CRUD và kiểm toán dung lượng GitHub Gist |
+| `git` | — | `required action` | `commit`, `dl-file`, `dl-folder`, `drop`, `remote`, `stash` (+ aliases: `dld-file`, `dld-folder`, `download-file`, `download-folder`, `drop-stash`, `stashes`) | Yes | Tự động hóa các thao tác Git (commit & push, download, stash, drop, remote) |
+| `keep` | — | `no action` | *(no action)* | Yes | Giữ màn hình Windows luôn sáng (alias rút gọn của 'run keep-screen') |
+| `list` | — | `no action` | *(no action)* | Yes | Liệt kê danh sách tất cả các type và action hiện có (hỗ trợ cờ -k/--key) |
+| `lock-keyboard` | — | `optional action` | `launchers`, `lock`, `status`, `toggle`, `unlock` | Yes | Khóa/mở khóa bàn phím tạm thời trên Windows 11 (alias của 'run lock-keyboard') |
+| `ls` | — | `no action` | *(no action)* | Yes | Liệt kê danh sách tất cả các type và action hiện có (alias của 'list') |
+| `mcp` | — | `required action` | `open-config`, `set` | Yes | Thiết lập và copy các thư mục MCP |
+| `monitor` | — | `required action` | `file-path`, `report`, `reset`, `setup`, `start`, `stop` | Yes | Thiết lập, tạm ngưng/tiếp tục, kiểm tra, phân tích và báo cáo lịch sử sử dụng Mod CLI (`mod_monitor.db`) |
+| `notify` | — | `required action` | `channels`, `config`, `send`, `test` | Yes | Gửi thông báo qua các kênh ntfy (mặc định), Telegram, Toast... |
+| `open` | — | `optional action` | `add`, `agy-mcp-conf`, `agy-skills`, `appdata`, `clau-mcp-conf`, `clau-skills`, `codex-mcp-conf`, `codex-skills`, `env`, `file`, `list`, `mcp`, `rm`, `skills`, `src-files`, `ssh-conf`, `ws` (+ aliases: `aliases`, `del`, `ls`, `mcps`, `remove`, `skill`, `source-file`, `source-files`, `src-file`) | Yes | Mở thư mục dự án, tài nguyên hệ thống hoặc đường dẫn bất kỳ trong Explorer |
+| `package` | — | `no action` | *(no action)* | Dev only | Đóng gói bản Production (PyInstaller, Inno Setup, Portable & Smoke Test) [Dev Mode] |
+| `paths` | `path` | `no action` | *(no action)* | Yes | In danh sách các đường dẫn cấu hình tập trung (đọc từ setup-config.json) |
+| `print` | — | `required action` | `curl`, `dir`, `note`, `os`, `pc-power`, `stts`, `ws` | Yes | In thông tin cấu hình hệ thống, cURL, status, lệnh hữu ích |
+| `production` | — | `no action` | *(no action)* | Dev only | Chạy trọn gói đóng gói & xuất bản GitHub Release tuần tự [Dev Mode] |
+| `prompt` | — | `required action` | `add`, `copy`, `edit`, `list`, `ls`, `open`, `print`, `seek` | Yes | Quản lý, tìm kiếm, thêm mới và copy nhanh thư viện prompt từ prompts.txt |
+| `proxy` | — | `required action` | `test` | Yes | Kiểm tra kết nối và tính hợp lệ của proxy |
+| `publish` | — | `no action` | *(no action)* | Dev only | Commit, gắn tag SemVer & phát hành GitHub Release [Dev Mode] |
+| `py` | — | `required action` | `env` | Yes | Thiết lập môi trường ảo Python (venv) cho dự án |
+| `run` | — | `required action` | `gen-qr`, `keep-awake`, `keep-screen`, `lock-keyboard`, `srt-count-line`, `unikey` | Yes | Thực thi các script tiện ích (unikey, gen-qr, keep-awake...) |
+| `seek` | — | `no action` | *(no action)* | Yes | Tìm kiếm các nhóm lệnh (type) và hành động (action) kèm ý nghĩa theo từ khóa |
+| `setup-config` | — | `optional action` | `edit`, `path`, `reset`, `secrets`, `set`, `show`, `unset`, `wizard` (+ aliases: `env`, `list`, `ls`, `paths`, `secret`) | Yes | Thiết lập & quản lý cấu hình đường dẫn, API tokens lưu trong setup-config.json |
+| `skill` | — | `required action` | `add`, `commit`, `find`, `git-commit`, `import`, `list`, `list-project`, `list-prj`, `ls`, `ls-prj`, `ls-project`, `off-invo`, `off-invocation`, `on-invo`, `on-invocation`, `open`, `p`, `prj`, `project`, `remove`, `rm`, `search`, `set` | Yes | Thiết lập, thêm mới và quản lý các thư mục Skill AI từ kho lưu trữ |
+| `toast` | — | `optional action` | `--syntax` | Yes | Gửi Windows Toast notification kèm âm thanh tùy chỉnh |
+| `tunnel` | — | `optional action` | *(no action)* | Yes | Mở Cloudflare Quick Tunnel cho cổng cục bộ |
+| `update` | — | `no action` | *(no action)* | Yes | Kiểm tra bản phát hành mới nhất trên GitHub Releases, đối chiếu SHA-256 và cập nhật Mod CLI |
+<!-- END GENERATED COMMAND CATALOG -->

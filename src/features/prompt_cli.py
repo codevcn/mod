@@ -44,6 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from configs.paths import TEMPLATE_REPLACER_FOLDER  # noqa: E402
 from utils.errors import InvalidActionError, ModCLIError  # noqa: E402
 from utils.multiline_input import read_multiline_input  # noqa: E402
+from utils.process_exec import run_cmd_script  # noqa: E402
 
 PROMPT_HEADER_RE = re.compile(r"^@@@[ \t]*(.*)$")
 PLACEHOLDER_RE = re.compile(r"\{\{[^{}]*\}\}")
@@ -740,7 +741,7 @@ def handle_edit(args: list[str]) -> None:
     cmd_file = base_dir / "edit-prompts.cmd"
     if cmd_file.is_file():
         print(f"{GREEN}>>> Đang chạy script chỉnh sửa prompts:{RESET} {CYAN_BOLD}{cmd_file}{RESET}")
-        proc = subprocess.run([str(cmd_file)], cwd=str(base_dir), shell=True)
+        proc = run_cmd_script(cmd_file, cwd=base_dir)
         sys.exit(proc.returncode)
 
     prompts_dir = find_prompts_dir(base_dir)

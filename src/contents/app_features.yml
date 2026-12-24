@@ -1,3 +1,7 @@
+# === BEGIN GENERATED CATALOG HEADER ===
+# Generated metadata fingerprint from src/configs/commands.py (v3.0.1)
+# commands=35 loaders=61 sha256=6373b2890e41a13ab026925381978c3b6a1171397fc446162e53e752e7b83c3e
+# === END GENERATED CATALOG HEADER ===
 mod_tool:
   # Dispatcher xử lý --info (--des) và --help (alias --info khi đi kèm <type>/<action>), mọi args còn lại forward cho feature.
   dispatcher_flags:
@@ -237,10 +241,11 @@ mod_tool:
           details: 'Dispatcher forward toàn bộ remaining args (`-m "message"`) cho `_git.py`. Script `_git.py` tự parse flag `-m`/`--message` để lấy commit message. Chạy tại thư mục `MOD_ROOT_FOLDER`.'
           conditions: 'Flag `-m "message"` là bắt buộc (do _git.py validate). Cần `git` đã cài và `MOD_ROOT_FOLDER` phải là git repository có remote `origin`.'
         - id: "ACTION 15b"
-          title: "Xem Git Remote URL"
-          command: "mod git remote"
-          summary: "In danh sách remote URL của git repository (git remote -v)."
-          details: "Chạy `git remote -v` tại `MOD_ROOT_FOLDER` để hiển thị các remote."
+          title: "Xem / Mở Git Remote URL"
+          command: "mod git remote [--open]"
+          summary: "In danh sách remote URL của git repository (`git remote -v`), hoặc mở trực tiếp repository trên trình duyệt với cờ `--open`."
+          details: "Mặc định chạy `git remote -v` tại `MOD_ROOT_FOLDER`. Khi truyền cờ `--open`, tự chuyển đổi URL remote (HTTPS, SCP SSH `git@host:owner/repo.git`, `ssh://`, `git://`) sang URL HTTP(S) an toàn (tự lược bỏ thông tin xác thực nhúng nếu có) và gộp trùng `fetch`/`push`. Nếu chỉ có 1 repository thì mở ngay trên trình duyệt mặc định; nếu có nhiều repository sẽ hiển thị menu đánh số để người dùng chọn 1 repository cần mở."
+          flags: "--open"
           conditions: "Cần `git` đã cài và `MOD_ROOT_FOLDER` phải là git repository."
         - id: "ACTION 15c"
           title: "Download Folder từ GitHub"
@@ -332,21 +337,24 @@ mod_tool:
           conditions: "Thư mục kho template `SOURCE_FILES_FOLDER` phải tồn tại trên hệ thống."
         - id: "ACTION 19"
           title: "Rename Files"
-          command: "mod file rename <folder_path> [prefix]"
-          summary: "Đổi tên toàn bộ file trong folder theo dạng `<prefix>-1.ext`, `<prefix>-2.ext`, ..."
-          details: "Remaining args được forward cho `rename_files.py`. Script tự parse `sys.argv[1]` (folder) và `sys.argv[2]` (prefix). Nếu không có prefix, tự detect hoặc dùng tên folder."
+          command: "mod file rename <folder_path> [prefix] [--dry-run] [-y | --yes]"
+          summary: "Đổi tên toàn bộ file trong folder theo dạng `<prefix>-1.ext`, `<prefix>-2.ext`, ... (có `--dry-run`, xác nhận `[y/N]` và rollback an toàn)."
+          details: "Remaining args được forward cho `rename_files.py`. Hiển thị kế hoạch đổi tên trước khi thực thi, kiểm tra xung đột đích, dùng tên tạm ngẫu nhiên không va chạm (`secrets.token_hex`) và tự rollback theo thứ tự ngược nếu lỗi giữa chừng. Cờ `--dry-run` luôn không sửa filesystem kể cả khi kèm `-y`/`--yes`."
+          flags: "--dry-run, -y, --yes"
           conditions: "<folder_path> phải là thư mục hợp lệ."
         - id: "ACTION 20"
           title: "Delete Files by Extensions"
-          command: "mod file delete <folder_path> <ext1,ext2,...>"
-          summary: "Xóa tất cả file có extension nằm trong danh sách chỉ định."
-          details: "Remaining args được forward cho `delete_files.py`. Script tự parse `sys.argv[1]` (folder) và `sys.argv[2]` (extension list). Chỉ xử lý file cấp 1."
+          command: "mod file delete <folder_path> <ext1,ext2,...> [--dry-run] [-y | --yes]"
+          summary: "Xóa tất cả file có extension nằm trong danh sách chỉ định (hỗ trợ `--dry-run` và xác nhận `[y/N]`)."
+          details: "Remaining args được forward cho `delete_files.py`. Chỉ xử lý file cấp 1, hiển thị trước danh sách file sẽ xóa và hỏi xác nhận mặc định `[y/N]`. Cờ `--dry-run` luôn không sửa filesystem kể cả khi kèm `-y`/`--yes`."
+          flags: "--dry-run, -y, --yes"
           conditions: "Cả 2 tham số đều bắt buộc (do script validate)."
         - id: "ACTION 21"
           title: "Keep Files by Extension"
-          command: "mod file keep <folder_path> <ext>"
-          summary: "Giữ lại chỉ các file có extension chỉ định, xóa toàn bộ file còn lại trong folder."
-          details: "Remaining args được forward cho `keep_files_with_ext.py`. Script tự parse `sys.argv[1]` (folder) và `sys.argv[2]` (extension). Chỉ xử lý file cấp 1."
+          command: "mod file keep <folder_path> <ext> [--dry-run] [-y | --yes]"
+          summary: "Giữ lại chỉ các file có extension chỉ định, xóa toàn bộ file còn lại trong folder (hỗ trợ `--dry-run` và xác nhận `[y/N]`)."
+          details: "Remaining args được forward cho `keep_files_with_ext.py`. Chỉ xử lý file cấp 1, hiển thị trước danh sách file giữ/xóa và hỏi xác nhận mặc định `[y/N]`. Cờ `--dry-run` luôn không sửa filesystem kể cả khi kèm `-y`/`--yes`."
+          flags: "--dry-run, -y, --yes"
           conditions: "Cả 2 tham số đều bắt buộc."
 
     - name: "folder"
@@ -561,7 +569,7 @@ mod_tool:
       actions:
         - id: "ACTION 48"
           title: "Thiết lập Skill Folder"
-          command: "mod skill set [skill_name] [dest_folder_path] [--ai, --llm, --agent <name>] [--project, --prj, -p [project_root]] [--keyword, --key, -k <keyword>] [--filter, -f <on-invocation|off-invocation>] | mod skill project [skill_name] [project_root] | mod skill prj [...]"
+          command: "mod skill set [skill_name] [dest_folder_path] [--ai, --llm, --agent <name>] [--project, --prj, -p [project_root]] [--keyword, --key, -k <keyword>] [--filter, -f <on-invocation|off-invocation>] | mod skill project [skill_name] [project_root] | mod skill prj [...] | mod skill p [...]"
           summary: "Sao chép thư mục Skill AI từ kho lưu trữ vào thư mục đích, thư mục Global của AI Agent, hoặc thư mục chuẩn .agents/skills của project (hỗ trợ lọc keyword & filter)."
           details: "Quét và chỉ liệt kê các thư mục trong SKILLS_FOLDER_PATH (D:/D-Documents/SKILLs) có chứa file con trực tiếp là SKILL.md. Hỗ trợ cờ `--keyword` (hoặc `--key`, `-k`) để lọc các skill có chứa từ khóa trong đường dẫn (ví dụ: `--key ssr`, `--keyword outside`). Hỗ trợ cờ `--project` (hoặc `--prj`, `-p`) hoặc action độc lập `mod skill project` / `mod skill prj` / `mod skill p` để tự động cài đặt skill vào thư mục chuẩn `.agents/skills` (hoặc `.agent/skills` nếu đã tồn tại) bên trong dự án (mặc định lấy CWD nếu không chỉ định đường dẫn project). Hỗ trợ cờ `--filter` (hoặc `-f`) nhận `on-invocation` (hoặc `on`) / `off-invocation` (hoặc `off`) để lọc danh sách hiển thị và chỉ tác động lên các skill đang BẬT hoặc TẮT tự động gọi. Hỗ trợ cờ `--ai`, `--llm` hoặc `--agent <name>` (agy, codex, claude, all) để tự động sao chép skill vào đúng thư mục Global Skills của AI Coding Agent tương ứng theo chuẩn Open Agent Skills (~/.gemini/config/skills, ~/.codex/skills, ~/.claude/skills). Hỗ trợ 'all' để cài đặt đồng thời vào cả 3 agent. Nếu không dùng cờ AI/project, copy vào dest_folder_path (mặc định là thư mục hiện tại '.'). Hỗ trợ hỏi ghi đè an toàn khi skill đã tồn tại."
           conditions: "Đường dẫn SKILLS_FOLDER_PATH phải tồn tại trong cấu hình."

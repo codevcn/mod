@@ -57,6 +57,17 @@ class TestUpdateSemVerAndChecksums(unittest.TestCase):
         self.assertEqual(update_cli.parse_semver_tuple("1.2.4-beta.1"), (1, 2, 4, "beta.1"))
         self.assertTrue(update_cli.is_newer_version("v1.3.0", "1.2.0"))
         self.assertTrue(update_cli.is_newer_version("1.3.0", "1.3.0-rc.1"))
+        self.assertFalse(update_cli.is_newer_version("1.3.0-rc.1", "1.3.0"))
+        # SemVer 2.0.0 prerelease precedence
+        self.assertTrue(update_cli.is_newer_version("1.0.0-beta.10", "1.0.0-beta.2"))
+        self.assertFalse(update_cli.is_newer_version("1.0.0-beta.2", "1.0.0-beta.10"))
+        self.assertTrue(update_cli.is_newer_version("1.0.0-alpha", "1.0.0-1"))
+        self.assertFalse(update_cli.is_newer_version("1.0.0-1", "1.0.0-alpha"))
+        self.assertTrue(update_cli.is_newer_version("1.0.0-alpha.1", "1.0.0-alpha"))
+        self.assertFalse(update_cli.is_newer_version("1.0.0-alpha", "1.0.0-alpha.1"))
+        self.assertTrue(update_cli.is_newer_version("1.0.0-beta", "1.0.0-alpha.beta"))
+        self.assertFalse(update_cli.is_newer_version("1.0.0+build.2", "1.0.0+build.1"))
+        self.assertTrue(update_cli.is_newer_version("1.0.0-beta.10+exp.sha", "1.0.0-beta.2+20130313"))
         self.assertFalse(update_cli.is_newer_version("1.2.0", "1.2.0"))
         self.assertFalse(update_cli.is_newer_version("1.1.2", "1.2.0"))
         with self.assertRaises(ValueError):
@@ -324,8 +335,12 @@ class TestUpdateEndToEndFlows(unittest.TestCase):
             self.assertEqual(rc, 0)
             mock_port.assert_called_once()
             staged_arg = mock_port.call_args.args[0]
+            work_arg = mock_port.call_args.args[2]
             self.assertTrue((staged_arg / "mod.exe").is_file())
+            self.assertTrue((staged_arg / "_internal").is_dir())
             self.assertEqual(mock_port.call_args.args[1], portable_app_dir)
+            self.assertEqual(work_arg.parent, portable_app_dir.parent)
+            self.assertEqual(mock_port.call_args.kwargs.get("expected_version"), "9.9.9")
 
 
 if __name__ == "__main__":

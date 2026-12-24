@@ -101,12 +101,14 @@ class TestInProcessAndRegistry(unittest.TestCase):
             fake_mod = types.ModuleType(fake_mod_name)
             fake_mod.DEFAULT_DOWNLOAD_DIR = cfg_paths.DEFAULT_DOWNLOAD_DIR
             sys.modules[fake_mod_name] = fake_mod
+            inprocess.register_runtime_path_binding(fake_mod_name, "DEFAULT_DOWNLOAD_DIR", "DEFAULT_DOWNLOAD_DIR")
             try:
                 with patch.dict(os.environ, {"MOD_DOWNLOADS_DIR": custom_dl}):
                     inprocess.refresh_runtime_path_bindings()
                     self.assertEqual(fake_mod.DEFAULT_DOWNLOAD_DIR, custom_dl)
                     self.assertEqual(cfg_paths.DEFAULT_DOWNLOAD_DIR, custom_dl)
             finally:
+                inprocess.unregister_runtime_path_binding(fake_mod_name, "DEFAULT_DOWNLOAD_DIR", "DEFAULT_DOWNLOAD_DIR")
                 sys.modules.pop(fake_mod_name, None)
                 inprocess.refresh_runtime_path_bindings()
 
@@ -294,7 +296,10 @@ class TestPromptsActions(unittest.TestCase):
                 with self.assertRaises(SystemExit) as cm2:
                     prompt_cli.main(["edit"])
                 self.assertEqual(cm2.exception.code, 0)
-            mock_run.assert_called_once_with([str(cmd_file.resolve())], cwd=str(base.resolve()), shell=True)
+            mock_run.assert_called_once()
+            self.assertEqual(mock_run.call_args.kwargs.get("shell"), False)
+            self.assertEqual(mock_run.call_args.kwargs.get("cwd"), str(base.resolve()))
+            self.assertIn(str(cmd_file.resolve()), str(mock_run.call_args.args[0]))
 
             # 3. Thư mục không tồn tại -> raise ModCLIError rõ ràng thay vì lỗi cmd.exe
             with patch.object(prompt_cli, "TEMPLATE_REPLACER_FOLDER", str(base / "missing")):

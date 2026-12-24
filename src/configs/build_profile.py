@@ -13,25 +13,14 @@ from __future__ import annotations
 import os
 
 from configs.app_paths import is_frozen
-
-PACKAGED_EXCLUDED_TYPES: frozenset[str] = frozenset(
-    {
-        "package",
-        "publish",
-        "production",
-    }
+from configs.commands import (
+    PACKAGED_EXCLUDED_ACTIONS_BY_TYPE as _EXCLUDED_ACTIONS_BY_TYPE,
+    PACKAGED_EXCLUDED_TYPES as _CATALOG_EXCLUDED_TYPES,
 )
 
-PACKAGED_EXCLUDED_GIT_ACTIONS: frozenset[str] = frozenset(
-    {
-        "commit",
-        "remote",
-        "stash",
-        "stashes",
-        "drop",
-        "drop-stash",
-    }
-)
+PACKAGED_EXCLUDED_TYPES: frozenset[str] = _CATALOG_EXCLUDED_TYPES
+
+PACKAGED_EXCLUDED_GIT_ACTIONS: frozenset[str] = _EXCLUDED_ACTIONS_BY_TYPE.get("git", frozenset())
 
 
 def is_packaged_mode() -> bool:

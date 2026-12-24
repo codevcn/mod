@@ -16,45 +16,80 @@ import re
 from typing import Any
 
 from configs.build_profile import is_packaged_mode
+from configs.commands import (
+    EXTRA_KNOWN_ACTIONS,
+    MONITOR_ACTION_FLAG_ALLOWLIST as ACTION_FLAG_ALLOWLIST,
+    MONITOR_TYPE_FLAG_ALLOWLIST as TYPE_FLAG_ALLOWLIST,
+    MONITOR_VALUE_BEARING_FLAGS_BY_TYPE as VALUE_BEARING_FLAGS_BY_TYPE,
+    NO_ACTION_TYPES,
+    TYPE_ACTION_MAP,
+    VALID_TYPES,
+)
 from configs.version import __version__
-from utils.errors import VALID_TYPES
-from utils.interactive_cli import TYPE_ACTION_MAP
 
 FLAG_NAME_RE = re.compile(r"^--?[A-Za-z][A-Za-z0-9_-]*$")
 
-# Các type không có action cố định — token sau type là giá trị dữ liệu của user nên không ghi raw
-NO_ACTION_TYPES: frozenset[str] = frozenset(
-    {
-        "aroidkeep",
-        "doctor",
-        "keep",
-        "list",
-        "ls",
-        "package",
-        "path",
-        "paths",
-        "production",
-        "publish",
-        "seek",
-        "tunnel",
-        "update",
-    }
-)
-
-# Các alias action hợp lệ ngoài TYPE_ACTION_MAP cần giữ đúng tên user gõ
-EXTRA_KNOWN_ACTIONS: dict[str, frozenset[str]] = {
-    "edit": frozenset({"clau-mcp-conf"}),
-    "file": frozenset({"open-source"}),
-    "git": frozenset({"dld-file", "dld-folder", "download-file", "download-folder", "stashes", "drop-stash"}),
-    "gdrive": frozenset({"link"}),
-    "lock-keyboard": frozenset({"lock", "unlock", "toggle", "status", "launchers"}),
-    "open": frozenset({"ls", "aliases", "remove", "del", "mcps", "skill", "src-file", "source-files", "source-file"}),
-    "setup-config": frozenset({"list", "ls", "paths", "env", "secret"}),
-    "toast": frozenset({"--syntax"}),
-}
-
 VALID_TYPE_SET: frozenset[str] = frozenset(t.lower() for t in VALID_TYPES) | {"version"}
 DISPATCHER_GLOBAL_FLAGS: frozenset[str] = frozenset({"-h", "--help", "-v", "--version", "--info", "--des"})
+
+_SAFE_PLACEHOLDER_ACTIONS: frozenset[str] = frozenset(
+    {"<unknown>", "<alias>", "<custom_path>", "<output_path>", "<message>", "repl"}
+)
+
+
+def filter_allowed_flags(cmd_type: str, action: str | None, flags: list[str] | tuple[str, ...]) -> tuple[str, ...]:
+    """
+    Lọc tên flag theo allowlist của `(cmd_type, action)` (fail-closed).
+    - Global dispatcher flags luôn được phép.
+    - Nếu `cmd_type` hoặc `action` không xác định (`<unknown_type>`, `<unknown>`...) -> chỉ giữ global flags.
+    """
+    if cmd_type == "__root__":
+        allowed: frozenset[str] = DISPATCHER_GLOBAL_FLAGS
+    elif cmd_type.startswith("<"):
+        allowed = DISPATCHER_GLOBAL_FLAGS
+    elif action is not None and (cmd_type, action) in ACTION_FLAG_ALLOWLIST:
+        allowed = DISPATCHER_GLOBAL_FLAGS | ACTION_FLAG_ALLOWLIST[(cmd_type, action)]
+    elif action is not None and action.startswith("<"):
+        allowed = DISPATCHER_GLOBAL_FLAGS
+    elif cmd_type in NO_ACTION_TYPES and action is None:
+        allowed = DISPATCHER_GLOBAL_FLAGS | TYPE_FLAG_ALLOWLIST.get(cmd_type, frozenset())
+    elif action is None:
+        allowed = DISPATCHER_GLOBAL_FLAGS
+    elif action in _known_actions_for_type(cmd_type):
+        allowed = DISPATCHER_GLOBAL_FLAGS | TYPE_FLAG_ALLOWLIST.get(cmd_type, frozenset())
+    else:
+        # Fail-closed: action không xác định tuyệt đối KHÔNG fallback sang type-level flags
+        allowed = DISPATCHER_GLOBAL_FLAGS
+
+    seen: set[str] = set()
+    result: list[str] = []
+    for f in flags:
+        if isinstance(f, str) and f in allowed and f not in seen:
+            seen.add(f)
+            result.append(f)
+    return tuple(result)
+
+
+def _sanitize_deserialized_type_action(raw_type: Any, raw_action: Any) -> tuple[str, str | None]:
+    """Chuẩn hóa fail-closed `(cmd_type, action)` khi giải mã từ payload/dict bên ngoài."""
+    ct = str(raw_type or "__root__").strip().lower()
+    if ct not in VALID_TYPE_SET and ct != "__root__":
+        return "<unknown_type>", None
+
+    if raw_action is None or str(raw_action).strip() == "":
+        return ct, None
+
+    act = str(raw_action).strip().lower()
+    if ct == "__root__":
+        return ct, ("repl" if act == "repl" else "<unknown>")
+    if ct in NO_ACTION_TYPES:
+        # Fail-closed: KHÔNG chuyển unknown action thành None (sẽ vô tình mở khóa type-level flags)
+        return ct, "<unknown>"
+    if act in _SAFE_PLACEHOLDER_ACTIONS:
+        return ct, act
+    if act in _known_actions_for_type(ct):
+        return ct, act
+    return ct, "<unknown>"
 
 
 @dataclass(frozen=True)
@@ -83,17 +118,17 @@ class MonitorEvent:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "MonitorEvent":
+        cmd_type, action = _sanitize_deserialized_type_action(data.get("cmd_type"), data.get("action"))
         raw_flags = data.get("flags") or []
-        clean_flags = tuple(
+        candidate_flags = [
             str(f) for f in raw_flags if isinstance(f, str) and FLAG_NAME_RE.match(f)
-        )
-        raw_action = data.get("action")
-        action = str(raw_action) if raw_action is not None and str(raw_action) != "" else None
+        ]
+        clean_flags = filter_allowed_flags(cmd_type, action, candidate_flags)
         return cls(
             timestamp_utc=str(data.get("timestamp_utc") or ""),
             epoch_ms=int(data.get("epoch_ms") or 0),
             tz_offset_min=int(data.get("tz_offset_min") or 0),
-            cmd_type=str(data.get("cmd_type") or "__root__"),
+            cmd_type=cmd_type,
             action=action,
             flags=clean_flags,
             is_info_flag=bool(data.get("is_info_flag", False)),
@@ -185,20 +220,34 @@ class MonitorReportData:
     last_reset_at: str = ""
 
 
-def extract_flag_names(args: list[str] | tuple[str, ...]) -> tuple[str, ...]:
+def extract_flag_names(args: list[str] | tuple[str, ...], *, cmd_type: str = "") -> tuple[str, ...]:
     """
     Chỉ trích xuất tên cờ hợp lệ (vd: `--key=abc` -> `--key`, `-k` -> `-k`), giữ thứ tự xuất hiện duy nhất.
-    Loại bỏ mọi giá trị theo sau cờ và các token âm như `-1`.
+    Nhận biết các flag có nhận giá trị (skip token kế tiếp) và dừng sau `--` để không coi giá trị giống
+    flag (vd `-m --open`) là tên flag.
     """
+    value_flags = VALUE_BEARING_FLAGS_BY_TYPE.get(cmd_type, frozenset())
     seen: set[str] = set()
     result: list[str] = []
+    skip_next = False
     for raw in args:
-        if not isinstance(raw, str) or not raw.startswith("-") or raw == "-":
+        if skip_next:
+            skip_next = False
             continue
+        if not isinstance(raw, str):
+            continue
+        if raw == "--":
+            break
+        if not raw.startswith("-") or raw == "-":
+            continue
+        has_eq = "=" in raw
         flag_name = raw.split("=", 1)[0].strip()
-        if FLAG_NAME_RE.match(flag_name) and flag_name not in seen:
-            seen.add(flag_name)
-            result.append(flag_name)
+        if FLAG_NAME_RE.match(flag_name):
+            if flag_name not in seen:
+                seen.add(flag_name)
+                result.append(flag_name)
+            if not has_eq and flag_name in value_flags:
+                skip_next = True
     return tuple(result)
 
 
@@ -217,10 +266,33 @@ def classify_command_invocation(
     Chuẩn hóa `(cmd_type, action, flags, arg_count)` từ danh sách đối số gốc,
     đếm đúng nguyên tên type/action user gõ nhưng không lưu dữ liệu/secret riêng tư.
     """
-    flags = extract_flag_names(raw_args)
-    non_flag_tokens = [
-        a for a in raw_args if isinstance(a, str) and not (a.startswith("-") and FLAG_NAME_RE.match(a.split("=", 1)[0]))
-    ]
+    pre_type_lower = ""
+    for tok in raw_args:
+        if isinstance(tok, str) and tok.strip() and not tok.startswith("-"):
+            pre_type_lower = tok.strip().lower()
+            break
+    flags = extract_flag_names(raw_args, cmd_type=pre_type_lower if pre_type_lower in VALID_TYPE_SET else "")
+    non_flag_tokens = []
+    _vf = VALUE_BEARING_FLAGS_BY_TYPE.get(pre_type_lower, frozenset()) if pre_type_lower in VALID_TYPE_SET else frozenset()
+    _skip = False
+    _end_opts = False
+    for a in raw_args:
+        if not isinstance(a, str):
+            continue
+        if _skip:
+            _skip = False
+            continue
+        if _end_opts:
+            non_flag_tokens.append(a)
+            continue
+        if a == "--":
+            _end_opts = True
+            continue
+        if a.startswith("-") and FLAG_NAME_RE.match(a.split("=", 1)[0]):
+            if "=" not in a and a.split("=", 1)[0].strip() in _vf:
+                _skip = True
+            continue
+        non_flag_tokens.append(a)
 
     if not non_flag_tokens:
         if info_flag:
@@ -290,7 +362,8 @@ def build_monitor_event(
     ts = now_utc or datetime.now(timezone.utc)
     if ts.tzinfo is None:
         ts = ts.replace(tzinfo=timezone.utc)
-    cmd_type, action, flags, arg_count = classify_command_invocation(raw_args, info_flag=info_flag)
+    cmd_type, action, raw_flags, arg_count = classify_command_invocation(raw_args, info_flag=info_flag)
+    flags = filter_allowed_flags(cmd_type, action, raw_flags)
     # Đảm bảo nếu info_flag=True qua parser ngoài thì luôn có --info hoặc --help trong flags
     if info_flag and "--info" not in flags and "--des" not in flags and "--help" not in flags:
         flags = (*flags, "--info")

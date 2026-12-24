@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -123,8 +125,37 @@ def format_semver_core(raw_version: str) -> str:
     return f"{base}-{pre}" if pre else base
 
 
+def _compare_prerelease_identifiers(cand_pre: str, cur_pre: str) -> int:
+    """So sánh prerelease theo đúng quy tắc SemVer 2.0.0 (-1 / 0 / 1)."""
+    if cand_pre == cur_pre:
+        return 0
+    if not cand_pre:
+        return 1
+    if not cur_pre:
+        return -1
+
+    cand_parts = cand_pre.split(".")
+    cur_parts = cur_pre.split(".")
+    for c_id, o_id in zip(cand_parts, cur_parts):
+        if c_id == o_id:
+            continue
+        c_num = c_id.isdigit()
+        o_num = o_id.isdigit()
+        if c_num and o_num:
+            return 1 if int(c_id) > int(o_id) else -1
+        if c_num and not o_num:
+            return -1  # Numeric identifier luôn thấp hơn alphanumeric theo SemVer 2.0.0
+        if not c_num and o_num:
+            return 1
+        return 1 if c_id > o_id else -1
+
+    if len(cand_parts) == len(cur_parts):
+        return 0
+    return 1 if len(cand_parts) > len(cur_parts) else -1
+
+
 def is_newer_version(candidate_ver: str, current_ver: str) -> bool:
-    """Trả về True nếu `candidate_ver` mới hơn `current_ver` theo quy tắc SemVer."""
+    """Trả về True nếu `candidate_ver` mới hơn `current_ver` theo quy tắc SemVer 2.0.0."""
     cand_maj, cand_min, cand_pat, cand_pre = parse_semver_tuple(candidate_ver)
     cur_maj, cur_min, cur_pat, cur_pre = parse_semver_tuple(current_ver)
 
@@ -132,12 +163,7 @@ def is_newer_version(candidate_ver: str, current_ver: str) -> bool:
     cur_core = (cur_maj, cur_min, cur_pat)
     if cand_core != cur_core:
         return cand_core > cur_core
-    # Bản chính thức (không prerelease) mới hơn bản prerelease cùng số core
-    if cur_pre and not cand_pre:
-        return True
-    if not cur_pre and cand_pre:
-        return False
-    return cand_pre > cur_pre
+    return _compare_prerelease_identifiers(cand_pre, cur_pre) > 0
 
 
 def parse_sha256sums(raw_text: str) -> dict[str, str]:
@@ -475,42 +501,465 @@ def launch_inno_installer(
         raise
 
 
+def _is_reparse_point(path: Path) -> bool:
+    """Trả về True nếu đường dẫn là symlink hoặc Windows reparse point/junction."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    if path.is_symlink():
+        return True
+    attrs = getattr(st, "st_file_attributes", 0)
+    return bool(attrs & 0x400)  # FILE_ATTRIBUTE_REPARSE_POINT
+
+
+def _paths_overlap(path_a: Path, path_b: Path) -> bool:
+    """Trả về True nếu hai đường dẫn bằng nhau hoặc cái này nằm trong cái kia."""
+    a = path_a.resolve()
+    b = path_b.resolve()
+    return a == b or a in b.parents or b in a.parents
+
+
 def _can_auto_replace_portable_dir(app_dir: Path) -> bool:
-    """Chỉ cho phép tự cập nhật đè thư mục Portable nếu đúng là thư mục chứa `mod.exe` + `_internal`."""
-    return (app_dir / "mod.exe").is_file() and (app_dir / "_internal").is_dir()
+    """Chỉ cho phép tự cập nhật thư mục Portable nếu là thư mục dedicated hợp lệ, không phải reparse point."""
+    if not app_dir.exists() or not app_dir.is_dir() or _is_reparse_point(app_dir):
+        return False
+    exe = app_dir / "mod.exe"
+    internal = app_dir / "_internal"
+    if _is_reparse_point(exe) or _is_reparse_point(internal):
+        return False
+    return exe.is_file() and internal.is_dir()
 
 
-def launch_portable_self_updater(staged_app_dir: Path, target_app_dir: Path, work_dir: Path) -> int:
+def _validate_staged_portable_dir(staged_app_dir: Path) -> bool:
+    """Xác minh bản staging giải nén đầy đủ `mod.exe` và `_internal/` không chứa reparse point gốc."""
+    if not staged_app_dir.exists() or not staged_app_dir.is_dir() or _is_reparse_point(staged_app_dir):
+        return False
+    exe = staged_app_dir / "mod.exe"
+    internal = staged_app_dir / "_internal"
+    if _is_reparse_point(exe) or _is_reparse_point(internal):
+        return False
+    return exe.is_file() and internal.is_dir()
+
+
+def _validate_portable_update_layout(
+    *,
+    staged_app_dir: Path,
+    target_app_dir: Path,
+    work_dir: Path,
+    user_data_dir: Path | None = None,
+) -> None:
+    """Xác minh toàn bộ quan hệ đường dẫn trước khi thay đổi thư mục cài đặt (fail-closed)."""
+    if not _can_auto_replace_portable_dir(target_app_dir):
+        raise ValueError(f"Thư mục đích Portable không hợp lệ hoặc là reparse point: {target_app_dir}")
+    if not _validate_staged_portable_dir(staged_app_dir):
+        raise ValueError(f"Thư mục staging Portable không hợp lệ hoặc là reparse point: {staged_app_dir}")
+    if not work_dir.exists() or not work_dir.is_dir() or _is_reparse_point(work_dir):
+        raise ValueError(f"Thư mục làm việc updater không hợp lệ hoặc là reparse point: {work_dir}")
+    if _paths_overlap(target_app_dir, work_dir):
+        raise ValueError("Worker/backup dir không được trùng hoặc lồng với thư mục ứng dụng.")
+    if _paths_overlap(target_app_dir, staged_app_dir):
+        raise ValueError("Thư mục staging không được trùng hoặc lồng với thư mục ứng dụng.")
+    if not _is_same_volume(staged_app_dir, target_app_dir) or not _is_same_volume(work_dir, target_app_dir):
+        raise OSError("Thư mục staging/backup phải nằm cùng ổ đĩa (volume) với thư mục ứng dụng.")
+
+    if user_data_dir is not None and _paths_overlap(target_app_dir, user_data_dir):
+        raise ValueError(
+            f"Từ chối cập nhật tự động: dữ liệu người dùng ({user_data_dir}) nằm bên trong thư mục Portable ({target_app_dir}). "
+            "Hãy chuyển MOD_DATA_DIR ra ngoài thư mục ứng dụng trước khi cập nhật."
+        )
+
+
+def _create_same_volume_work_dir(target_app_dir: Path, latest_tag: str) -> Path:
+    """Tạo thư mục làm việc tạm DUY NHẤT cùng volume (exclusive creation, không xóa recovery dir cũ)."""
+    safe_tag = re.sub(r"[^0-9A-Za-z._-]+", "_", latest_tag).strip("._-") or "update"
+    for _ in range(16):
+        token = secrets.token_hex(4)
+        work_dir = target_app_dir.parent / f".modcli-update-{safe_tag}-{os.getpid()}-{token}"
+        try:
+            work_dir.mkdir(parents=False, exist_ok=False)
+            return work_dir.resolve()
+        except FileExistsError:
+            continue
+    raise FileExistsError("Không thể tạo thư mục làm việc updater duy nhất.")
+
+
+def _is_same_volume(path_a: Path, path_b: Path) -> bool:
+    drive_a = os.path.splitdrive(str(path_a.resolve()))[0].lower()
+    drive_b = os.path.splitdrive(str(path_b.resolve()))[0].lower()
+    if drive_a or drive_b:
+        return drive_a == drive_b
+    return path_a.resolve().stat().st_dev == path_b.resolve().stat().st_dev
+
+
+def reconcile_interrupted_update(work_dir: Path) -> dict:
     """
-    Tạo script PowerShell chạy tách rời đợi `mod.exe` hiện tại thoát hoàn toàn rồi chép đè
-    các thành phần đã giải nén từ `ModCLI-Portable-*.zip` vào `target_app_dir`.
+    Đối chiếu `recovery-state.json` với trạng thái thực tế trên đĩa sau khi updater bị gián đoạn.
+    Tự động khôi phục backup nếu `target_dir` bị mất khi `backup_dir` còn nguyên vẹn.
+    Không bao giờ xóa `backup_dir` khi giao dịch chưa xác minh hoàn tất.
     """
+    state_path = work_dir / "recovery-state.json"
+    if not state_path.is_file():
+        return {"action": "none", "reason": "no_recovery_state"}
+
+    state = json.loads(state_path.read_text(encoding="utf-8-sig"))
+    phase = str(state.get("phase") or "")
+    target_dir = Path(state["target_dir"])
+    backup_dir = Path(state["backup_dir"])
+    failed_dir = Path(state["failed_dir"])
+
+    target_ok = _can_auto_replace_portable_dir(target_dir)
+    backup_ok = _can_auto_replace_portable_dir(backup_dir)
+
+    if phase == "completed" and target_ok:
+        return {"action": "already_completed", "phase": phase}
+
+    if not target_ok and backup_ok and not target_dir.exists():
+        os.rename(backup_dir, target_dir)
+        new_state = {**state, "phase": "rolled_back", "detail": "Reconciled interrupted transaction: restored backup to target"}
+        tmp = state_path.with_name(state_path.name + ".tmp")
+        tmp.write_text(json.dumps(new_state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, state_path)
+        return {"action": "restored_backup", "phase": "rolled_back"}
+
+    if phase in ("intent_swap_move", "swapped", "verifying") and backup_ok and target_dir.exists():
+        if not failed_dir.exists():
+            os.rename(target_dir, failed_dir)
+            os.rename(backup_dir, target_dir)
+            new_state = {**state, "phase": "rolled_back", "detail": "Reconciled interrupted swap/verify: moved failed target and restored backup"}
+            tmp = state_path.with_name(state_path.name + ".tmp")
+            tmp.write_text(json.dumps(new_state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            os.replace(tmp, state_path)
+            return {"action": "restored_backup", "phase": "rolled_back"}
+
+    return {
+        "action": "manual_recovery_required",
+        "phase": phase,
+        "target_exists": target_dir.exists(),
+        "backup_exists": backup_dir.exists(),
+        "backup_dir": str(backup_dir),
+    }
+
+
+def build_portable_updater_script(
+    *,
+    staged_app_dir: Path,
+    target_app_dir: Path,
+    work_dir: Path,
+    expected_version: str,
+    target_pid: int,
+    wait_timeout_sec: int = 15,
+    smoke_timeout_sec: int = 15,
+    user_data_dir: Path | None = None,
+) -> str:
+    """
+    Sinh script PowerShell cập nhật Portable theo giao dịch:
+    - Exclusive target lock chống chạy song song.
+    - Kiểm tra reparse point, disjoint layout và không cho phép MOD_DATA_DIR nằm trong target.
+    - Ghi `recovery-state.json` nguyên tử (write tmp -> replace) TRƯỚC và SAU mỗi thao tác rename.
+    - Parse chính xác phiên bản từ `mod.exe --version` kèm timeout hữu hạn (`smoke_timeout_sec`).
+    - Rollback tự động về backup nếu swap hoặc smoke test thất bại; giữ lại backup nếu chưa hoàn tất.
+    """
+    def _ps_quote(p: Path | str) -> str:
+        return "'" + str(p).replace("'", "''") + "'"
+
+    backup_dir = work_dir / "backup"
+    failed_dir = work_dir / "failed"
+    log_path = work_dir / "portable-update.log"
+    state_path = work_dir / "recovery-state.json"
+    lock_path = target_app_dir.parent / ".modcli-update.lock"
+    clean_expected = expected_version.strip().lstrip("v")
+    user_data_str = str(user_data_dir.resolve()) if user_data_dir is not None else ""
+
+    return (
+        "$ErrorActionPreference = 'Stop'\n"
+        f"$TargetPid = {int(target_pid)}\n"
+        f"$WaitTimeoutSec = {int(wait_timeout_sec)}\n"
+        f"$SmokeTimeoutSec = {int(smoke_timeout_sec)}\n"
+        f"$ExpectedVerRaw = {_ps_quote(clean_expected)}\n"
+        f"$ExpectedVersion = 'v' + $ExpectedVerRaw\n"
+        f"$SrcDir = {_ps_quote(staged_app_dir)}\n"
+        f"$DstDir = {_ps_quote(target_app_dir)}\n"
+        f"$WorkDir = {_ps_quote(work_dir)}\n"
+        f"$BackupDir = {_ps_quote(backup_dir)}\n"
+        f"$FailedDir = {_ps_quote(failed_dir)}\n"
+        f"$LogPath = {_ps_quote(log_path)}\n"
+        f"$StatePath = {_ps_quote(state_path)}\n"
+        f"$LockPath = {_ps_quote(lock_path)}\n"
+        f"$ConfiguredUserData = {_ps_quote(user_data_str)}\n"
+        "\n"
+        "function Write-Log([string]$Msg) {\n"
+        "  $line = \"[$(Get-Date -Format o)] $Msg\"\n"
+        "  Add-Content -Path $LogPath -Value $line -Encoding UTF8\n"
+        "}\n"
+        "\n"
+        "function Save-State([string]$Phase, [string]$Detail = '') {\n"
+        "  $state = [ordered]@{\n"
+        "    phase = $Phase\n"
+        "    updated_at = (Get-Date -Format o)\n"
+        "    expected_version = $ExpectedVersion\n"
+        "    target_dir = $DstDir\n"
+        "    staged_dir = $SrcDir\n"
+        "    backup_dir = $BackupDir\n"
+        "    failed_dir = $FailedDir\n"
+        "    detail = $Detail\n"
+        "  }\n"
+        "  $tmpPath = \"$StatePath.tmp.$PID\"\n"
+        "  $json = ($state | ConvertTo-Json -Depth 4)\n"
+        "  [System.IO.File]::WriteAllText($tmpPath, $json, [System.Text.UTF8Encoding]::new($false))\n"
+        "  Move-Item -LiteralPath $tmpPath -Destination $StatePath -Force -ErrorAction Stop\n"
+        "}\n"
+        "\n"
+        "function Test-IsReparsePoint([string]$Path) {\n"
+        "  if (-not (Test-Path -LiteralPath $Path)) { return $false }\n"
+        "  $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop\n"
+        "  return [bool]($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint)\n"
+        "}\n"
+        "\n"
+        "function Test-IsWithinOrEqual([string]$Parent, [string]$Child) {\n"
+        "  $p = [System.IO.Path]::GetFullPath($Parent).TrimEnd('\\') + '\\'\n"
+        "  $c = [System.IO.Path]::GetFullPath($Child).TrimEnd('\\') + '\\'\n"
+        "  return $c.StartsWith($p, [System.StringComparison]::OrdinalIgnoreCase)\n"
+        "}\n"
+        "\n"
+        "function Test-ExactVersionMatch([string]$OutputText, [string]$ExpectedCore) {\n"
+        "  $escaped = [regex]::Escape($ExpectedCore)\n"
+        "  $pattern = \"(?m)^Mod CLI(?: \\(mod\\))? v$escaped(?:\\s|$|-?\\z)\"\n"
+        "  # Phải khớp chính xác core+prerelease, không khớp prefix (vd 2.0.0 không khớp 2.0.0-rc.1)\n"
+        "  foreach ($line in ($OutputText -split \"`r?`n\")) {\n"
+        "    $t = $line.Trim()\n"
+        "    if ($t -match \"^Mod CLI(?: \\(mod\\))? v([^\\s]+)(?:\\s|$)\") {\n"
+        "      $found = $Matches[1].Split('+')[0]\n"
+        "      return ($found -eq $ExpectedCore)\n"
+        "    }\n"
+        "  }\n"
+        "  return $false\n"
+        "}\n"
+        "\n"
+        "function Move-DirTransactional([string]$From, [string]$To) {\n"
+        "  Move-Item -LiteralPath $From -Destination $To -ErrorAction Stop\n"
+        "}\n"
+        "\n"
+        "$exitCode = 1\n"
+        "$backupMoved = $false\n"
+        "$swapped = $false\n"
+        "$lockStream = $null\n"
+        "try {\n"
+        "  # Exclusive lock chống chạy nhiều updater cùng target\n"
+        "  try {\n"
+        "    $lockStream = [System.IO.File]::Open($LockPath, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)\n"
+        "  } catch {\n"
+        "    Save-State 'aborted_concurrent_lock' \"Another updater holds lock: $LockPath\"\n"
+        "    Write-Log \"ABORTED: concurrent lock exists at $LockPath\"\n"
+        "    exit 5\n"
+        "  }\n"
+        "\n"
+        "  Save-State 'waiting_exit'\n"
+        "  Write-Log \"Waiting for PID $TargetPid to exit (timeout=${WaitTimeoutSec}s)\"\n"
+        "  if ($TargetPid -gt 0) {\n"
+        "    $proc = Get-Process -Id $TargetPid -ErrorAction SilentlyContinue\n"
+        "    if ($proc) { Wait-Process -Id $TargetPid -Timeout $WaitTimeoutSec -ErrorAction Stop }\n"
+        "  }\n"
+        "  Start-Sleep -Milliseconds 350\n"
+        "\n"
+        "  $worker = Join-Path $DstDir 'modw.exe'\n"
+        "  if (Test-Path -LiteralPath $worker) {\n"
+        "    & $worker run lock-keyboard unlock 2>$null | Out-Null\n"
+        "  }\n"
+        "\n"
+        "  # Kiểm tra không còn tiến trình mod.exe/modw.exe nào khóa thư mục đích\n"
+        "  $dstPrefix = ([System.IO.Path]::GetFullPath($DstDir)).TrimEnd('\\') + '\\'\n"
+        "  $locking = Get-Process -Name mod, modw -ErrorAction SilentlyContinue | Where-Object {\n"
+        "    $_.Id -ne $TargetPid -and $_.Path -and $_.Path.StartsWith($dstPrefix, [System.StringComparison]::OrdinalIgnoreCase)\n"
+        "  }\n"
+        "  if ($locking) {\n"
+        "    $pids = ($locking | ForEach-Object { $_.Id }) -join ','\n"
+        "    Save-State 'aborted_locked' \"Processes still running in target dir: $pids\"\n"
+        "    Write-Log \"ABORTED: target dir locked by PID(s): $pids\"\n"
+        "    exit 2\n"
+        "  }\n"
+        "\n"
+        "  # Kiểm tra staging, target, reparse points, overlap & user data trước khi mutate\n"
+        "  if (-not (Test-Path -LiteralPath (Join-Path $SrcDir 'mod.exe')) -or -not (Test-Path -LiteralPath (Join-Path $SrcDir '_internal')) -or (Test-IsReparsePoint $SrcDir) -or (Test-IsReparsePoint (Join-Path $SrcDir 'mod.exe')) -or (Test-IsReparsePoint (Join-Path $SrcDir '_internal'))) {\n"
+        "    Save-State 'aborted_invalid_staging' 'Missing mod.exe/_internal or reparse point in staging dir'\n"
+        "    Write-Log 'ABORTED: invalid staging directory'\n"
+        "    exit 3\n"
+        "  }\n"
+        "  if (-not (Test-Path -LiteralPath (Join-Path $DstDir 'mod.exe')) -or -not (Test-Path -LiteralPath (Join-Path $DstDir '_internal')) -or (Test-IsReparsePoint $DstDir) -or (Test-IsReparsePoint (Join-Path $DstDir 'mod.exe')) -or (Test-IsReparsePoint (Join-Path $DstDir '_internal'))) {\n"
+        "    Save-State 'aborted_invalid_target' 'Missing mod.exe/_internal or reparse point in target dir'\n"
+        "    Write-Log 'ABORTED: invalid target directory'\n"
+        "    exit 4\n"
+        "  }\n"
+        "  if ((Test-IsWithinOrEqual $DstDir $WorkDir) -or (Test-IsWithinOrEqual $DstDir $SrcDir)) {\n"
+        "    Save-State 'aborted_overlap' 'WorkDir or SrcDir overlaps target dir'\n"
+        "    Write-Log 'ABORTED: overlapping directories'\n"
+        "    exit 6\n"
+        "  }\n"
+        "  $checkData = if ($ConfiguredUserData) { $ConfiguredUserData } elseif ($env:MOD_DATA_DIR) { $env:MOD_DATA_DIR } else { '' }\n"
+        "  if ($checkData -and (Test-IsWithinOrEqual $DstDir $checkData)) {\n"
+        "    Save-State 'aborted_user_data_inside_target' \"User data dir ($checkData) is inside target dir ($DstDir)\"\n"
+        "    Write-Log \"ABORTED: user data inside target dir: $checkData\"\n"
+        "    exit 7\n"
+        "  }\n"
+        "  if ((Test-Path -LiteralPath $BackupDir) -or (Test-Path -LiteralPath $FailedDir)) {\n"
+        "    Save-State 'aborted_existing_recovery' 'Existing backup/failed directory found; refusing to overwrite'\n"
+        "    Write-Log 'ABORTED: refusing to delete existing backup/failed directory'\n"
+        "    exit 8\n"
+        "  }\n"
+        "\n"
+        "  # Bước 1: Move thư mục cũ sang backup (cùng volume -> đổi tên nguyên tử)\n"
+        "  Save-State 'intent_backup_move'\n"
+        "  Move-DirTransactional -From $DstDir -To $BackupDir\n"
+        "  $backupMoved = $true\n"
+        "  Save-State 'backup_moved'\n"
+        "  Write-Log \"Backup moved to $BackupDir\"\n"
+        "\n"
+        "  # Bước 2: Move bản staging mới vào thư mục đích\n"
+        "  Save-State 'intent_swap_move'\n"
+        "  Move-DirTransactional -From $SrcDir -To $DstDir\n"
+        "  $swapped = $true\n"
+        "  Save-State 'swapped'\n"
+        "  Write-Log \"Swapped new version into $DstDir\"\n"
+        "\n"
+        "  # Bước 3: Smoke test bản mới trong MOD_DATA_DIR cô lập với timeout hữu hạn\n"
+        "  Save-State 'verifying'\n"
+        "  $smokeData = Join-Path $WorkDir 'smoke-data'\n"
+        "  New-Item -ItemType Directory -Force -Path $smokeData | Out-Null\n"
+        "  $smokeOutFile = Join-Path $WorkDir 'smoke-stdout.txt'\n"
+        "  $smokeErrFile = Join-Path $WorkDir 'smoke-stderr.txt'\n"
+        "  $prevData = $env:MOD_DATA_DIR\n"
+        "  $prevPkg = $env:MOD_PACKAGED_MODE\n"
+        "  $env:MOD_DATA_DIR = $smokeData\n"
+        "  Remove-Item Env:MOD_PACKAGED_MODE -ErrorAction SilentlyContinue\n"
+        "  $verExit = -1\n"
+        "  $verOut = ''\n"
+        "  try {\n"
+        "    $newExe = Join-Path $DstDir 'mod.exe'\n"
+        "    $psi = [System.Diagnostics.ProcessStartInfo]::new()\n"
+        "    $psi.FileName = $newExe\n"
+        "    $psi.Arguments = '--version'\n"
+        "    $psi.UseShellExecute = $false\n"
+        "    $psi.CreateNoWindow = $true\n"
+        "    $psi.RedirectStandardOutput = $true\n"
+        "    $psi.RedirectStandardError = $true\n"
+        "    $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8\n"
+        "    $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8\n"
+        "    $p = [System.Diagnostics.Process]::Start($psi)\n"
+        "    $outTask = $p.StandardOutput.ReadToEndAsync()\n"
+        "    $errTask = $p.StandardError.ReadToEndAsync()\n"
+        "    $finished = $p.WaitForExit($SmokeTimeoutSec * 1000)\n"
+        "    if (-not $finished) {\n"
+        "      try { $p.Kill() } catch {}\n"
+        "      throw \"Smoke test timed out after ${SmokeTimeoutSec}s\"\n"
+        "    }\n"
+        "    $p.WaitForExit()\n"
+        "    $verExit = [int]$p.ExitCode\n"
+        "    $verOut = ($outTask.GetAwaiter().GetResult()).Trim()\n"
+        "    $verErr = ($errTask.GetAwaiter().GetResult()).Trim()\n"
+        "    $p.Dispose()\n"
+        "    if ($verErr) { Write-Log \"Smoke stderr: $verErr\" }\n"
+        "  } finally {\n"
+        "    if ($null -eq $prevData) { Remove-Item Env:MOD_DATA_DIR -ErrorAction SilentlyContinue } else { $env:MOD_DATA_DIR = $prevData }\n"
+        "    if ($null -eq $prevPkg) { Remove-Item Env:MOD_PACKAGED_MODE -ErrorAction SilentlyContinue } else { $env:MOD_PACKAGED_MODE = $prevPkg }\n"
+        "    if (Test-Path -LiteralPath $smokeData) { Remove-Item -LiteralPath $smokeData -Recurse -Force -ErrorAction SilentlyContinue }\n"
+        "  }\n"
+        "\n"
+        "  if ($verExit -ne 0 -or -not (Test-ExactVersionMatch $verOut $ExpectedVerRaw)) {\n"
+        "    throw \"Smoke test failed (exit=$verExit, output='$verOut', expected_exact='$ExpectedVerRaw')\"\n"
+        "  }\n"
+        "\n"
+        "  Save-State 'completed' \"Verified: $verOut\"\n"
+        "  Write-Log \"Update verified and completed: $verOut\"\n"
+        "  if (Test-Path -LiteralPath $BackupDir) {\n"
+        "    Remove-Item -LiteralPath $BackupDir -Recurse -Force -ErrorAction SilentlyContinue\n"
+        "  }\n"
+        "  $exitCode = 0\n"
+        "} catch {\n"
+        "  $errMsg = $_.Exception.Message\n"
+        "  Write-Log \"ERROR: $errMsg\"\n"
+        "  if ($backupMoved) {\n"
+        "    try {\n"
+        "      if ($swapped -and (Test-Path -LiteralPath $DstDir)) {\n"
+        "        Move-DirTransactional -From $DstDir -To $FailedDir\n"
+        "      }\n"
+        "      if (-not (Test-Path -LiteralPath $BackupDir)) {\n"
+        "        throw \"Backup dir missing at $BackupDir\"\n"
+        "      }\n"
+        "      Move-DirTransactional -From $BackupDir -To $DstDir\n"
+        "      Save-State 'rolled_back' $errMsg\n"
+        "      Write-Log \"ROLLED BACK successfully to $DstDir\"\n"
+        "    } catch {\n"
+        "      $rbErr = $_.Exception.Message\n"
+        "      Save-State 'rollback_failed' \"Update error: $errMsg | Rollback error: $rbErr | Preserve backup at: $BackupDir\"\n"
+        "      Write-Log \"CRITICAL: ROLLBACK FAILED: $rbErr | Backup preserved at: $BackupDir\"\n"
+        "    }\n"
+        "  } else {\n"
+        "    Save-State 'failed_before_swap' $errMsg\n"
+        "  }\n"
+        "  $exitCode = 1\n"
+        "} finally {\n"
+        "  if ($null -ne $lockStream) {\n"
+        "    try { $lockStream.Dispose() } catch {}\n"
+        "    Remove-Item -LiteralPath $LockPath -Force -ErrorAction SilentlyContinue\n"
+        "  }\n"
+        "}\n"
+        "exit $exitCode\n"
+    )
+
+
+def launch_portable_self_updater(
+    staged_app_dir: Path,
+    target_app_dir: Path,
+    work_dir: Path,
+    *,
+    expected_version: str = __version__,
+    user_data_dir: Path | None = None,
+) -> int:
+    """
+    Khởi chạy worker PowerShell nằm ngoài `target_app_dir` để cập nhật Portable theo giao dịch
+    (validation layout/reparse point + exclusive lock + atomic state + swap + exact smoke test + rollback).
+    """
+    from configs.app_paths import get_user_data_dir
+
+    resolved_data = user_data_dir if user_data_dir is not None else get_user_data_dir()
+    _validate_portable_update_layout(
+        staged_app_dir=staged_app_dir,
+        target_app_dir=target_app_dir,
+        work_dir=work_dir,
+        user_data_dir=resolved_data,
+    )
+
     ps_exe = shutil.which("powershell") or "powershell"
     script_path = work_dir / "apply_portable_update.ps1"
-    current_pid = os.getpid()
+    state_path = work_dir / "recovery-state.json"
 
-    ps_src = str(staged_app_dir).replace("'", "''")
-    ps_dst = str(target_app_dir).replace("'", "''")
-    ps_work = str(work_dir).replace("'", "''")
+    tmp_state = state_path.with_name(state_path.name + ".tmp")
+    tmp_state.write_text(
+        json.dumps(
+            {
+                "phase": "prepared",
+                "expected_version": f"v{expected_version.lstrip('v')}",
+                "target_dir": str(target_app_dir.resolve()),
+                "staged_dir": str(staged_app_dir.resolve()),
+                "backup_dir": str((work_dir / "backup").resolve()),
+                "failed_dir": str((work_dir / "failed").resolve()),
+                "work_dir": str(work_dir.resolve()),
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    os.replace(tmp_state, state_path)
 
-    script_content = (
-        "$ErrorActionPreference = 'Stop'\n"
-        f"$TargetPid = {current_pid}\n"
-        f"$SrcDir = '{ps_src}'\n"
-        f"$DstDir = '{ps_dst}'\n"
-        f"$WorkDir = '{ps_work}'\n"
-        "$LogPath = Join-Path $WorkDir 'portable-update.log'\n"
-        "try {\n"
-        "  $proc = Get-Process -Id $TargetPid -ErrorAction SilentlyContinue\n"
-        "  if ($proc) { Wait-Process -Id $TargetPid -Timeout 15 -ErrorAction SilentlyContinue }\n"
-        "  Start-Sleep -Milliseconds 350\n"
-        "  $worker = Join-Path $DstDir 'modw.exe'\n"
-        "  if (Test-Path $worker) { & $worker run lock-keyboard unlock 2>$null | Out-Null }\n"
-        "  Copy-Item -Path (Join-Path $SrcDir '*') -Destination $DstDir -Recurse -Force\n"
-        "  \"Update completed at $(Get-Date -Format o)\" | Set-Content -Path $LogPath -Encoding UTF8\n"
-        "} catch {\n"
-        "  \"Update failed: $($_.Exception.Message)\" | Set-Content -Path $LogPath -Encoding UTF8\n"
-        "}\n"
+    script_content = build_portable_updater_script(
+        staged_app_dir=staged_app_dir.resolve(),
+        target_app_dir=target_app_dir.resolve(),
+        work_dir=work_dir.resolve(),
+        expected_version=expected_version,
+        target_pid=os.getpid(),
+        user_data_dir=resolved_data,
     )
     script_path.write_text(script_content, encoding="utf-8", newline="\n")
 
@@ -728,15 +1177,29 @@ def run_update(args: argparse.Namespace) -> int:
         and sys.platform.startswith("win")
         and target_app_dir is not None
         and _can_auto_replace_portable_dir(target_app_dir)
-        and (staged_app_dir / "mod.exe").is_file()
+        and _validate_staged_portable_dir(staged_app_dir)
     ):
+        work_dir: Path | None = None
         try:
-            pid = launch_portable_self_updater(staged_app_dir, target_app_dir, update_dir)
-            print(f"{GREEN_BOLD}🚀 Đã kích hoạt cập nhật Portable {latest_tag} vào `{target_app_dir}` (PID {pid}).{RESET}")
-            print(f"{YELLOW}💡 Vui lòng chờ vài giây sau khi `mod` thoát để hoàn tất chép đè tệp mới.{RESET}\n")
+            work_dir = _create_same_volume_work_dir(target_app_dir, latest_tag)
+            same_vol_staged = work_dir / "staged" / "ModCLI"
+            same_vol_staged.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(staged_app_dir, same_vol_staged)
+            pid = launch_portable_self_updater(
+                same_vol_staged,
+                target_app_dir,
+                work_dir,
+                expected_version=latest_ver,
+            )
+            print(f"{GREEN_BOLD}🚀 Đã kích hoạt cập nhật Portable giao dịch {latest_tag} vào `{target_app_dir}` (PID {pid}).{RESET}")
+            print(f"{GRAY}   • Trạng thái phục hồi : {work_dir / 'recovery-state.json'}{RESET}")
+            print(f"{GRAY}   • Nhật ký cập nhật    : {work_dir / 'portable-update.log'}{RESET}")
+            print(f"{YELLOW}💡 Vui lòng chờ vài giây sau khi `mod` thoát để hoàn tất hoán đổi & smoke test.{RESET}\n")
             return 0
         except Exception as exc:
-            print(f"{YELLOW}⚠️  Không thể chạy script cập nhật tự động: {exc}{RESET}")
+            print(f"{YELLOW}⚠️  Không thể chạy updater giao dịch tự động: {exc}{RESET}")
+            if work_dir is not None and work_dir.exists():
+                shutil.rmtree(work_dir, ignore_errors=True)
 
     print(f"{GREEN_BOLD}✅ Đã tải, giải nén và xác thực SHA-256 bản Portable {latest_tag}!{RESET}")
     print(f"  • Tệp .zip   : {WHITE}{asset_path}{RESET}")
@@ -756,4 +1219,4 @@ if __name__ == "__main__":
         sys.exit(main())
     except KeyboardInterrupt:
         print("\n\n>>> Tiến trình cập nhật đã bị hủy bởi người dùng (KeyboardInterrupt).")
-        sys.exit(0)
+        sys.exit(130)

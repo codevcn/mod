@@ -15,11 +15,9 @@ class Colors:
     CYAN = "\033[96m"
     GRAY = "\033[90m"
 
-VALID_TYPES = [
-    "open", "code", "run", "print", "git", "gdrive", "gist",
-    "py", "edit", "file", "folder", "tunnel", "proxy", "mcp", "skill", "prompt", "toast", "compress", "notify", "dev", "aroidkeep", "keep", "lock-keyboard", "find", "paths", "path", "setup-config", "monitor",
-    "seek", "list", "ls", "doctor", "update", "package", "publish", "production"
-]
+from configs.commands import VALID_TYPES as _CATALOG_VALID_TYPES
+
+VALID_TYPES = list(_CATALOG_VALID_TYPES)
 
 
 class ModCLIError(Exception):

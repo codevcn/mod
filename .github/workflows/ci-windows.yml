@@ -1,0 +1,96 @@
+name: Windows CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Check bytecode compilation
+        shell: pwsh
+        run: python -m compileall -q src tests
+
+      - name: Check command metadata & docs drift (read-only)
+        shell: pwsh
+        run: python scripts/sync_command_docs.py --check
+
+      - name: Run unit tests (isolated MOD_DATA_DIR)
+        shell: pwsh
+        run: |
+          $tmpData = Join-Path $env:RUNNER_TEMP "modcli-ci-data"
+          New-Item -ItemType Directory -Force -Path $tmpData | Out-Null
+          $env:MOD_DATA_DIR = $tmpData
+          python -m unittest discover -s tests -v
+
+      - name: Run doctor (Dev Mode)
+        shell: pwsh
+        run: |
+          $tmpData = Join-Path $env:RUNNER_TEMP "modcli-ci-doctor-dev"
+          New-Item -ItemType Directory -Force -Path $tmpData | Out-Null
+          $env:MOD_DATA_DIR = $tmpData
+          python src/main.py doctor
+
+      - name: Run doctor (Packaged Mode simulation)
+        shell: pwsh
+        run: |
+          $tmpData = Join-Path $env:RUNNER_TEMP "modcli-ci-doctor-pkg"
+          New-Item -ItemType Directory -Force -Path $tmpData | Out-Null
+          $env:MOD_DATA_DIR = $tmpData
+          $env:MOD_PACKAGED_MODE = "1"
+          try {
+            python src/main.py doctor
+          } finally {
+            Remove-Item Env:MOD_PACKAGED_MODE -ErrorAction SilentlyContinue
+          }
+
+      - name: Build portable bundle (PyInstaller --onedir)
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File packaging/build_onedir.ps1 -PythonExe python
+
+      - name: Smoke test portable executable (isolated MOD_DATA_DIR)
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path "dist/ModCLI/mod.exe"
+          $tmpData = Join-Path $env:RUNNER_TEMP "modcli-ci-smoke"
+          New-Item -ItemType Directory -Force -Path $tmpData | Out-Null
+          $env:MOD_DATA_DIR = $tmpData
+          Remove-Item Env:MOD_PACKAGED_MODE -ErrorAction SilentlyContinue
+
+          $verOut = & $exe --version
+          if ($LASTEXITCODE -ne 0) { throw "mod.exe --version failed with exit code $LASTEXITCODE" }
+          Write-Host "Version: $verOut"
+
+          & $exe doctor
+          if ($LASTEXITCODE -ne 0) { throw "mod.exe doctor failed with exit code $LASTEXITCODE" }
+
+          & $exe package 2>&1 | Out-Null
+          if ($LASTEXITCODE -eq 0) { throw "mod.exe package should be blocked in Packaged Mode" }
+
+          & $exe git stash 2>&1 | Out-Null
+          if ($LASTEXITCODE -eq 0) { throw "mod.exe git stash should be blocked in Packaged Mode" }
