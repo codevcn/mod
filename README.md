@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/codevcn/mod/releases/latest">
-    <img src="https://img.shields.io/badge/release-v3.1.0-0f172a?style=flat-square&logo=github" alt="Latest release v3.0.1">
+    <img src="https://img.shields.io/badge/release-v3.2.0-0f172a?style=flat-square&logo=github" alt="Latest release v3.0.1">
   </a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20(x64)-0078D6?style=flat-square&logo=windows" alt="Windows x64">
   <img src="https://img.shields.io/badge/python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12+">
@@ -102,7 +102,7 @@
    ```
    Ví dụ kết quả mong đợi khi chạy `mod --version`:
    ```text
-   Mod CLI (mod) v3.1.0 - A modular automation and developer productivity CLI tool.
+   Mod CLI (mod) v3.2.0 - A modular automation and developer productivity CLI tool.
    ```
 
 ### Cách 2: Thiết lập phát triển từ mã nguồn (Dev Mode)
@@ -159,7 +159,7 @@ mod/
 │   │   ├── build_profile.py         # Tách hành vi Dev Mode vs Packaged Mode
 │   │   ├── paths.py                 # Xuất hằng số đường dẫn cho toàn bộ feature
 │   │   ├── commands.py              # Single Source of Truth cho command/action/security metadata
-│   │   └── version.py               # Single Source of Truth cho phiên bản (`3.1.0`)
+│   │   └── version.py               # Single Source of Truth cho phiên bản (`3.2.0`)
 │   ├── contents/                    # Dữ liệu Read-Only (help.txt, app_features.yml, note.txt...)
 │   ├── utils/
 │   │   ├── command_handlers.py      # Declarative dispatcher & handler registry
@@ -358,7 +358,7 @@ $env:MOD_PACKAGED_MODE = "1"; python src/main.py doctor; Remove-Item Env:MOD_PAC
 Phát hành theo giấy phép **MIT License** — xem chi tiết toàn văn tại [`LICENSE`](./LICENSE). Copyright &copy; 2026 **codevcn**.
 
 <!-- BEGIN GENERATED COMMAND CATALOG -->
-> **Tự động sinh bởi `scripts/sync_command_docs.py` từ `src/configs/commands.py` — `v3.1.0` · `35` canonical types · `61` static lazy loaders · `18` test files (`232` test methods).**
+> **Tự động sinh bởi `scripts/sync_command_docs.py` từ `src/configs/commands.py` — `v3.2.0` · `35` canonical types · `61` static lazy loaders · `19` test files (`241` test methods).**
 
 | Type | Aliases | Invocation | Actions | Packaged | Mô tả |
 | :--- | :--- | :--- | :--- | :---: | :--- |
@@ -371,7 +371,7 @@ Phát hành theo giấy phép **MIT License** — xem chi tiết toàn văn tạ
 | `file` | — | `required action` | `add-src`, `create`, `delete`, `keep`, `open`, `open-src`, `rename` (+ aliases: `open-source`) | Yes | Thao tác xử lý file (create, open, open-src, add-src, rename, delete, keep) |
 | `find` | — | `required action` | `file`, `folder` | Yes | Tìm kiếm file hoặc folder trong project theo tên tối ưu |
 | `folder` | — | `required action` | `cr-linear`, `create`, `dld-path`, `init-tree`, `merge`, `tree` | Yes | Thao tác xử lý folder (create, cr-linear, dld-path, init-tree, merge, tree) |
-| `gdrive` | — | `optional action` | `del-fd`, `dl`, `guide`, `link`, `list`, `backup-data`, `remote`, `reset`, `setup`, `sync`, `url` | Yes | Quản lý và đồng bộ Google Drive qua rclone |
+| `gdrive` | — | `optional action` | `del-fd`, `dl`, `fd-size`, `guide`, `link`, `list`, `ls`, `backup-data`, `remote`, `reset`, `setup`, `sync`, `url` | Yes | Quản lý và đồng bộ Google Drive qua rclone |
 | `gist` | — | `required action` | `audit`, `create`, `delete`, `get`, `list`, `rate`, `reset`, `update` | Yes | Quản lý CRUD và kiểm toán dung lượng GitHub Gist |
 | `git` | — | `required action` | `commit`, `dl-file`, `dl-folder`, `drop`, `remote`, `stash` (+ aliases: `dld-file`, `dld-folder`, `download-file`, `download-folder`, `drop-stash`, `stashes`) | Yes | Tự động hóa các thao tác Git (commit & push, download, stash, drop, remote) |
 | `keep` | — | `no action` | *(no action)* | Yes | Giữ màn hình Windows luôn sáng (alias rút gọn của 'run keep-screen') |

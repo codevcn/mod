@@ -20,6 +20,8 @@ GDRIVE_ACTION_SYNC = "sync"
 GDRIVE_ACTION_GUIDE = "guide"
 GDRIVE_ACTION_RESET = "reset"
 GDRIVE_ACTION_LIST = "list"
+GDRIVE_ACTION_LS = "ls"
+GDRIVE_ACTION_FD_SIZE = "fd-size"
 GDRIVE_ACTION_REMOTE = "remote"
 GDRIVE_ACTION_DEL_FD = "del-fd"
 GDRIVE_ACTION_URL = "url"
@@ -298,7 +300,7 @@ def list_directories(target_path, remote_name, is_deep=False, is_file=False):
                     if line.strip():
                         lines_to_print.append(line.strip())
 
-            lines_to_print.sort()
+            lines_to_print.sort(key=lambda s: s.lower())
             for line in lines_to_print:
                 print(line)
         else:
@@ -855,27 +857,52 @@ def switch_actions():
             rclone_remote = run_setup_flow()
 
         get_url_from_remote(target_path, rclone_remote)
-    elif action == GDRIVE_ACTION_LIST:
+    elif action == GDRIVE_ACTION_FD_SIZE:
+        from features.sync_to_gdrive.inspect_cmd import handle_fd_size
+
+        sys.exit(
+            handle_fd_size(
+                sys.argv[2:],
+                load_default_remote=load_remote_name,
+                setup_fallback=run_setup_flow,
+            )
+        )
+    elif action in (GDRIVE_ACTION_LIST, GDRIVE_ACTION_LS):
+        from features.sync_to_gdrive.inspect_cmd import (
+            handle_list_sorted_by_size,
+            parse_list_args,
+            resolve_remote_and_path,
+        )
+
         args_list = sys.argv[2:]
-        is_deep = False
-        is_file = False
-        if "-d" in args_list:
-            is_deep = True
-            args_list.remove("-d")
-        if "--deep" in args_list:
-            is_deep = True
-            args_list.remove("--deep")
-        if "--file" in args_list:
-            is_file = True
-            args_list.remove("--file")
+        try:
+            parsed = parse_list_args(args_list)
+        except SystemExit as exc:
+            sys.exit(int(exc.code) if isinstance(exc.code, int) else 1)
 
-        target_path = args_list[0] if len(args_list) > 0 else ""
+        if parsed.sort_size:
+            sys.exit(
+                handle_list_sorted_by_size(
+                    args_list,
+                    load_default_remote=load_remote_name,
+                    setup_fallback=run_setup_flow,
+                )
+            )
 
-        rclone_remote = load_remote_name()
-        if not rclone_remote or not check_remote_exists(rclone_remote):
-            rclone_remote = run_setup_flow()
+        if parsed.asc or parsed.desc:
+            print("\033[91m❌ Lỗi: Cờ `--asc` / `--desc` chỉ dùng chung với `--sort-size`.\033[0m")
+            print("\033[93m💡 Ví dụ: `mod gdrive ls --sort-size --asc` hoặc `mod gdrive list --sort-size --desc`\033[0m")
+            sys.exit(1)
 
-        list_directories(target_path, rclone_remote, is_deep, is_file)
+        rclone_exe = resolve_executable("rclone") or "rclone"
+        rclone_remote, subpath = resolve_remote_and_path(
+            rclone_exe,
+            parsed.target_path,
+            remote_override=parsed.remote,
+            load_default_remote=load_remote_name,
+            setup_fallback=run_setup_flow,
+        )
+        list_directories(subpath, rclone_remote, parsed.deep, parsed.file)
     elif action == GDRIVE_ACTION_SYNC:
         args_list = sys.argv[2:]
         noti_platform = None
@@ -1046,13 +1073,16 @@ def main(argv: list[str] | None = None) -> None:
         GDRIVE_ACTION_GUIDE,
         GDRIVE_ACTION_SETUP,
         GDRIVE_ACTION_REMOTE,
+        GDRIVE_ACTION_LIST,
+        GDRIVE_ACTION_LS,
+        GDRIVE_ACTION_FD_SIZE,
     ):
         print("Kiểm tra các tham số đầu vào...")
 
     try:
         switch_actions()
     except KeyboardInterrupt:
-        if action in (GDRIVE_ACTION_BACKUP_DATA, GDRIVE_ACTION_SETUP):
+        if action in (GDRIVE_ACTION_BACKUP_DATA, GDRIVE_ACTION_SETUP, GDRIVE_ACTION_LIST, GDRIVE_ACTION_LS, GDRIVE_ACTION_FD_SIZE):
             print("\n\nTiến trình Google Drive đã bị ngắt (KeyboardInterrupt).")
             sys.exit(130)
         print("\n\nTiến trình đồng bộ Google Drive đã bị ngắt (KeyboardInterrupt).")

@@ -1,6 +1,6 @@
 # === BEGIN GENERATED CATALOG HEADER ===
-# Generated metadata fingerprint from src/configs/commands.py (v3.1.0)
-# commands=35 loaders=61 sha256=4b4ce2004057f2d320b210904c03aa0168dccfa2eeefa7b04af7ccf66f600ce6
+# Generated metadata fingerprint from src/configs/commands.py (v3.2.0)
+# commands=35 loaders=61 sha256=6a59e8cc78e7cbbbcc89050cc24f07dd924d1abcb3974343eb4d04f666904d38
 # === END GENERATED CATALOG HEADER ===
 mod_tool:
   # Dispatcher xử lý --info (--des) và --help (alias --info khi đi kèm <type>/<action>), mọi args còn lại forward cho feature.
@@ -466,9 +466,9 @@ mod_tool:
           conditions: "Cần 2 tham số. Cần có rclone."
         - id: "ACTION 31"
           title: "Đọc danh sách folder GDrive"
-          command: "mod gdrive list [target_path] [-d] [--file]"
-          summary: "Liệt kê thư mục hoặc file trên Google Drive remote."
-          details: "Remaining args (bao gồm cả `-d`, `--file`) được forward cho `sync_to_gdrive.py`. Script tự parse flags."
+          command: "mod gdrive list [target_path] [-d] [--file] [--sort-size [--asc|--desc]] [--remote <name>] [--fast-list] | mod gdrive ls [target_path] [-d] [--file] [--sort-size [--asc|--desc]] [--remote <name>] [--fast-list]"
+          summary: "Liệt kê thư mục hoặc tệp tin trên Google Drive remote (mặc định sắp xếp alphabet ASC không phân biệt hoa/thường)."
+          details: "Hỗ trợ alias `ls`, cờ `-d`/`--deep` (đệ quy), `--file` (liệt kê tệp), `--remote <name>` (hoặc cú pháp `remote:path`), `--fast-list`, và `--sort-size` (quét bằng 1 lệnh `rclone lsjson -R`, giữ cả folder rỗng `0 B`, tách riêng tệp Google Docs native, mặc định lớn → nhỏ `DESC` và hỗ trợ `--asc` / `--desc`)."
           conditions: "Cần có rclone."
         - id: "ACTION 32"
           title: "Reset Cấu hình GDrive"
@@ -518,6 +518,12 @@ mod_tool:
           summary: "Wizard gọn nhẹ tạo 1 remote đơn hoặc 2 remote sao lưu dữ liệu (A: read-only, B: full access), kèm kiểm tra trạng thái, gia hạn token, đổi tên và đổi remote mặc định cho sync/list/dl."
           details: "Nhập Client Secret ẩn qua `getpass` và ghi trực tiếp vào `rclone.conf` (không truyền trần qua CLI argv; tự fallback mở `rclone config` nếu file đang mã hóa). Tự động chọn xác thực qua trình duyệt và thay các câu hỏi tiếng Anh của rclone bằng tiếng Việt dễ hiểu. Hỗ trợ `--status`, `--reconnect [remote]` (token Testing 7 ngày), `--rename [<old> <new>]` (tự cập nhật `gdrive_configs.json`), và `--set-default [remote]` (đổi remote mặc định dùng cho `sync`, `list`, `dl`, `remote`, `del-fd`, `url`/`link` mà giữ nguyên `backup_defaults`)."
           conditions: "Cần cài `rclone`. Nên chuẩn bị trước Client ID & Client Secret trên Google Cloud Console (xem `mod gdrive guide`)."
+        - id: "ACTION 36e"
+          title: "Xem chi tiết dung lượng thư mục GDrive (FD-Size)"
+          command: "mod gdrive fd-size [folder_path] [--remote <name>] [--fast-list]"
+          summary: "In báo cáo chi tiết về kích thước thư mục trên Google Drive remote (tổng byte, số tệp, số thư mục con, tệp Google Docs native, % quota, Top 5 subfolder & Top 5 tệp lớn nhất)."
+          details: "Chỉ gọi 1 lệnh `rclone lsjson -R --no-modtime --no-mimetype` (hỗ trợ `--fast-list` cho thư mục lớn). Cho phép truyền `remote:path`, cờ `--remote <name>`, hoặc dùng remote mặc định. Truyền `.` / `/` / bỏ trống để đo toàn bộ thư mục gốc (root)."
+          conditions: "Cần có rclone và remote Google Drive đã xác thực OAuth."
 
     - name: "keep"
       description: "Giữ màn hình Windows luôn sáng (alias mod run keep-screen)"

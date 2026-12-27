@@ -259,6 +259,7 @@ ACTION_ALIASES = {
     ("edit", "ssh-conf"): "ssh",
     ("file", "open-source"): "open-src",
     ("gdrive", "link"): "url",
+    ("gdrive", "ls"): "list",
     ("git", "dld-file"): "dl-file",
     ("git", "dld-folder"): "dl-folder",
     ("git", "download-file"): "dl-file",

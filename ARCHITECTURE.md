@@ -94,8 +94,8 @@ finally: Monitor fast-path (kiểm tra monitor-config.json & cờ `enabled`)
 - [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) — Bối cảnh kiến trúc cho AI Coding Agent.
 
 <!-- BEGIN GENERATED ARCH METRICS -->
-- **Version:** `v3.1.0`
+- **Version:** `v3.2.0`
 - **Entry point (`src/main.py`):** `228` dòng
 - **Command Catalog (`src/configs/commands.py`):** `35` canonical types · `35` handlers · `61` static lazy loaders
-- **Test Suite (`tests/`):** `18` test files · `232` test methods
+- **Test Suite (`tests/`):** `19` test files · `241` test methods
 <!-- END GENERATED ARCH METRICS -->

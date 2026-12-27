@@ -170,6 +170,10 @@ class TestDeclarativeCommandCatalog(unittest.TestCase):
             "file": {
                 "open-source": ("explorer", None),
             },
+            "gdrive": {
+                "link": ("run_feature", "sync_to_gdrive"),
+                "ls": ("run_feature", "sync_to_gdrive"),
+            },
             "git": {
                 "dld-file": ("run_feature", "git_download"),
                 "download-file": ("run_feature", "git_download"),
