@@ -453,6 +453,13 @@ def print_pc_power(args=None):
             print(full_output)
     else:
         print(full_output)
+        try:
+            from features.prompt_cli import copy_text_to_clipboard
+
+            copy_text_to_clipboard(full_output)
+            print("\n✅ Đã copy thông tin phần cứng vào clipboard!")
+        except Exception as err:
+            print(f"\n\033[93m⚠️  Không thể copy vào clipboard: {err}\033[0m")
 
 
 if __name__ == "__main__":

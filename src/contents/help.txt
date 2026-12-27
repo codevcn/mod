@@ -175,9 +175,9 @@ production        :to run 'package' and 'publish' sequentially with a single con
                   // Example: mod folder tree --level 1
                   // Example: mod folder tree "D:/projects" -l 2 --max 30
 ## print:
-   os             :print OS info.
+   os             :print OS info (press 'q' or 'Ctrl+C' to cancel gracefully).
    pc-power [--notepad, -n]
-                  :print detailed hardware specs (CPU, RAM, Disk, Wi-Fi, GPU).
+                  :print detailed hardware specs (CPU, RAM, Disk, Wi-Fi, GPU) and auto-copy specs to clipboard.
                   // Example: mod print pc-power
                   // Example: mod print pc-power --notepad
    stts           :print mod-status description.
@@ -197,14 +197,26 @@ production        :to run 'package' and 'publish' sequentially with a single con
    list [target_path] [-d] [--file]
                   :list folders on gdrive remote. Use -d for deep recursive listing, --file for files.
                   // Example: mod gdrive list "mac_sync" -d
-   remote         :print selected remote info.
+   remote [name]  :print remote storage quota and redacted config (defaults to active remote for sync/list/dl).
    del-fd <path>  :delete a folder on gdrive remote.
    url|link <path>:get share URL for a remote path.
    dl <url> [--dest <path>] [--folder <name>]
                   :download file from URL to local directory via gdrive dl tool.
                   // Example: mod gdrive dl "https://example.com/file.zip" --dest "."
+   backup-data [<src_remote:path> <dst_remote:path>] [--keep-dir | --into-dest] [--dry-run] [--allow-local-fallback] [--copy-shortcut-content | --skip-shortcuts] [--no-check] [--max-transfer <size>] [--fast-list] [--log-file <path>] [--noti [platform]] [-y] [-v]
+                  :server-side copy (backup) data between two Google Drive accounts via rclone (never deletes source; aborts immediately on local fallback unless --allow-local-fallback).
+                  // Example: mod gdrive backup-data
+                  // Example: mod gdrive backup-data "drive_a:Videos" "drive_b:Backup" --keep-dir --dry-run
+   setup [--status | --reconnect [remote] | --rename [<old> <new>] | --set-default [remote]]
+                  :compact wizard to create 1 or 2 Google Drive remotes (Vietnamese OAuth prompts, auto web-browser auth), inspect status, reconnect expired tokens, rename a remote, or switch the default remote for sync/list/dl.
+                  // Example: mod gdrive setup
+                  // Example: mod gdrive setup --status
+                  // Example: mod gdrive setup --reconnect drive_a
+                  // Example: mod gdrive setup --rename codevcn-dell-pc codevcn
+                  // Example: mod gdrive setup --set-default codevcn
    reset          :reset rclone configurations.
-   guide          :display Google Drive authentication guide.
+   guide [--notepad, -n]
+                  :display Google Drive authentication guide with colorful terminal output (use --notepad / -n to open in Notepad).
 
 ## gist:
     create [files...] [--desc <text>] [--public]
@@ -273,8 +285,8 @@ production        :to run 'package' and 'publish' sequentially with a single con
                   // Example: mod skill project split-code "D:/my-project"
                   // Example: mod skill prj split-code
                   // Example: mod skill prj --key ssr
-   remove, rm [skill_name] [--ai, --llm, --agent <name>] [--include-agent <name>] [--keyword, --key, -k <keyword>] [--filter, -f <on-invocation|off-invocation>]
-                  :remove skill from central repo (no flag), AI Agent only (--agent), or both (--include-agent), with keyword and filter support.
+   remove, rm [skill_name...] [--ai, --llm, --agent <name>] [--include-agent <name>] [--keyword, --key, -k <keyword>] [--filter, -f <on-invocation|off-invocation>]
+                  :remove one or multiple skills (by indices, names separated by spaces/commas, or mixed) from central repo, AI Agent only (--agent), or both (--include-agent).
                   // Example: mod skill remove split-code
                   // Example: mod skill rm --agent agy --key anime
                   // Example: mod skill rm --include-agent all
@@ -522,7 +534,7 @@ The command `mod gdrive dl "https://example.com/file.zip"` will download file to
 ===========================================
 
 # === BEGIN GENERATED COMMAND INDEX ===
-# Auto-generated from src/configs/commands.py (v3.0.1, 35 types, 61 loaders)
+# Auto-generated from src/configs/commands.py (v3.1.0, 35 types, 61 loaders)
   aroidkeep       [no_action] : (no action)
   code            [optional_action] : ext, js, nestjs, py, test, ts, ts-template, ws
   compress        [optional_action:packaged_required] : folder, init-ignore
@@ -532,7 +544,7 @@ The command `mod gdrive dl "https://example.com/file.zip"` will download file to
   file            [required_action] : add-src, create, delete, keep, open, open-src, rename, open-source
   find            [required_action] : file, folder
   folder          [required_action] : cr-linear, create, dld-path, init-tree, merge, tree
-  gdrive          [optional_action] : del-fd, dl, guide, link, list, remote, reset, sync, url
+  gdrive          [optional_action] : del-fd, dl, guide, link, list, backup-data, remote, reset, setup, sync, url
   gist            [required_action] : audit, create, delete, get, list, rate, reset, update
   git             [required_action] : commit, dl-file, dl-folder, drop, remote, stash, dld-file, dld-folder, download-file, download-folder, drop-stash, stashes
   keep            [no_action] : (no action)

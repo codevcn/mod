@@ -111,6 +111,66 @@ LƯU Ý QUAN TRỌNG
   Bạn không cần nhập lại ở những lần chạy tiếp theo.
 
 ==================================================================
+SAO LƯU DỮ LIỆU GIỮA 2 TÀI KHOẢN GOOGLE DRIVE (`mod gdrive backup-data`)
+==================================================================
+(Dùng khi tài khoản A hết dung lượng và muốn sao lưu sang tài khoản B
+bằng Server-side Copy mà không tải dữ liệu về máy cục bộ)
+
+1. DÙNG CHUNG 1 OAUTH CLIENT ID RIÊNG CHO CẢ 2 TÀI KHOẢN
+   - Theo tài liệu Rclone hiện hành, OAuth Client dùng chung của Rclone
+     đang được ngừng hỗ trợ trong năm 2026 -> BẮT BUỘC nên tạo Client ID
+     riêng theo các bước 1-4 ở trên.
+   - Ở mục Google Auth Platform / OAuth consent screen -> Test users:
+     Thêm CẢ Gmail tài khoản A và Gmail tài khoản B vào danh sách Test users.
+   - LƯU Ý: Nếu app OAuth còn ở chế độ Testing, refresh token sẽ hết hạn
+     sau 7 ngày. Khi gặp lỗi `invalid_grant`, chạy lại:
+       rclone config reconnect drive_a:
+       rclone config reconnect drive_b:
+
+2. TẠO 2 REMOTE TRONG `rclone config` (NGUYÊN TẮC LEAST PRIVILEGE)
+   - Remote nguồn (tài khoản A - hết dung lượng):
+       Name   : drive_a
+       Storage: drive
+       Scope  : 2 (drive.readonly - Chỉ đọc để tránh xóa nhầm dữ liệu nguồn)
+   - Remote đích (tài khoản B - còn dung lượng trống):
+       Name   : drive_b
+       Storage: drive
+       Scope  : 1 (drive - Full access)
+   - Cả 2 remote có thể dán lại cùng Client ID & Client Secret ở bước 1.
+   - Kiểm tra:
+       rclone listremotes --long
+
+3. CHIA SẺ THƯ MỤC NGUỒN TỪ TÀI KHOẢN A SANG TÀI KHOẢN B (BẮT BUỘC)
+   - Đăng nhập Google Drive bằng tài khoản A:
+     Chuột phải folder nguồn (vd: Videos) -> Share (Chia sẻ) -> nhập Gmail B
+     -> cấp quyền Viewer (Người xem), KHÔNG chặn quyền tải/sao chép của người xem.
+   - Không cần bật chia sẻ công khai bằng link và không cần tạo shortcut.
+   - Lưu ý: Nếu tệp bên trong thuộc owner khác hoặc bật `copyRequiresWriterPermission`,
+     Google Drive sẽ chặn server-side copy.
+
+4. CHẠY `mod gdrive backup-data`
+   - Chế độ tương tác (hỏi remote, folder và cách đặt thư mục đích):
+       mod gdrive backup-data
+   - Chế độ trực tiếp (khuyến nghị chạy --dry-run trước):
+       mod gdrive backup-data "drive_a:Videos" "drive_b:Backup" --keep-dir --dry-run
+       mod gdrive backup-data "drive_a:Videos" "drive_b:Backup" --keep-dir
+   - Bảo vệ mặc định của `mod gdrive backup-data`:
+       * Luôn dùng `copy --server-side-across-configs` (KHÔNG tự xóa nguồn).
+       * Mặc định CHẶN DỪNG NGAY nếu rclone fallback sang tải về máy cục bộ
+         (chỉ cho phép khi thêm cờ `--allow-local-fallback`).
+       * Mặc định bật `--drive-stop-on-upload-limit` (tránh treo khi chạm quota 750 GB/ngày).
+       * Tự chạy `rclone check --one-way` sau khi copy hoàn tất.
+   - Xử lý shortcut Google Drive (nếu có):
+       * Mặc định chỉ copy con trỏ shortcut (vẫn trỏ về nguồn).
+       * Dùng `--copy-shortcut-content` để copy dữ liệu thật, hoặc `--skip-shortcuts` để bỏ qua.
+
+5. BƯỚC CUỐI ĐỂ GIẢI PHÓNG DUNG LƯỢNG TÀI KHOẢN A
+   - Sau khi `mod gdrive backup-data` báo hoàn tất và check khớp:
+       1) Đăng nhập tài khoản B kiểm tra đủ file, mở bình thường và Owner là B.
+       2) Kiểm tra riêng Google Docs/Sheets/Slides và shortcut (nếu có).
+       3) Tự xóa folder gốc trên tài khoản A và DỌN SẠCH THÙNG RÁC (Trash).
+
+==================================================================
 KỊCH BẢN TRƯỚC ĐÂY ĐÃ THỰC HIỆN
 ==================================================================
 PS C:\Users\dell> mod gdrive sync "D:\D-Downloads\tiktok-beta\outfits" "oke tôi là dev"

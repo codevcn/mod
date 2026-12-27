@@ -106,12 +106,102 @@ def format_filter_tag(keyword_choice: str | None, filter_choice: str | None) -> 
     return f" {Fore.CYAN}[Đã lọc: {', '.join(tags)}]{Style.RESET_ALL}" if tags else ""
 
 
+def _resolve_selection_input(
+    user_choice: str,
+    candidates: list,
+    get_name,
+    find_match,
+    *,
+    scope_label: str,
+) -> tuple[list, list[str], list[int]]:
+    """
+    Phân tích chuỗi chọn nhiều skill (số thứ tự, nhiều tên cách nhau bởi dấu cách/phẩy, hoặc trộn lẫn).
+    Trả về `(matched_items, not_found_tokens, out_of_range_indices)` đã khử trùng theo thứ tự nhập.
+    """
+    raw = (user_choice or "").strip()
+    if raw.lower() in ("a", "all", "*"):
+        return list(candidates), [], []
+
+    # Ưu tiên khớp nguyên chuỗi trước (trường hợp tên/đường dẫn skill có khoảng trắng)
+    exact = find_match(raw)
+    if exact is not None:
+        return [exact], [], []
+
+    tokens = [tok for tok in re.split(r"[\s,]+", raw) if tok]
+    matched: list = []
+    seen_keys: set[str] = set()
+    not_found: list[str] = []
+    out_of_range: list[int] = []
+
+    for tok in tokens:
+        if tok.isdigit():
+            idx = int(tok)
+            if 1 <= idx <= len(candidates):
+                item = candidates[idx - 1]
+                key = str(get_name(item)).lower()
+                if key not in seen_keys:
+                    seen_keys.add(key)
+                    matched.append(item)
+            else:
+                out_of_range.append(idx)
+            continue
+
+        item = find_match(tok)
+        if item is not None:
+            key = str(get_name(item)).lower()
+            if key not in seen_keys:
+                seen_keys.add(key)
+                matched.append(item)
+        else:
+            not_found.append(tok)
+
+    _ = scope_label
+    return matched, not_found, out_of_range
+
+
+def _report_unmatched_tokens(not_found: list[str], out_of_range: list[int], scope_label: str) -> None:
+    """In cảnh báo cho các số thứ tự ngoài phạm vi hoặc tên skill không tìm thấy."""
+    for idx in out_of_range:
+        print(f"{Fore.YELLOW}⚠️ Bỏ qua số thứ tự ngoài phạm vi: {idx}{Style.RESET_ALL}")
+    for tok in not_found:
+        print(f"{Fore.YELLOW}⚠️ Không tìm thấy Skill '{tok}' trong {scope_label}.{Style.RESET_ALL}")
+
+
+def _prompt_multi_selection(
+    prompt_msg: str,
+    candidates: list,
+    get_name,
+    find_match,
+    *,
+    scope_label: str,
+) -> list:
+    """Hỏi người dùng chọn 1 hoặc nhiều skill (số thứ tự, tên cách nhau dấu cách/phẩy, trộn lẫn, hoặc 'a')."""
+    user_choice = input(prompt_msg).strip()
+    if not user_choice or user_choice.lower() in ("q", "quit", "exit"):
+        print(">>> Hủy thao tác an toàn.")
+        sys.exit(0)
+
+    matched, not_found, out_of_range = _resolve_selection_input(
+        user_choice,
+        candidates,
+        get_name,
+        find_match,
+        scope_label=scope_label,
+    )
+    _report_unmatched_tokens(not_found, out_of_range, scope_label)
+    if not matched:
+        print(f"{Fore.RED}❌ Lỗi: Không có Skill hợp lệ nào được chọn trong {scope_label}.{Style.RESET_ALL}")
+        sys.exit(1)
+    return matched
+
+
 def handle_remove_for_single_agent(
     agent_label: str,
     agent_path: str,
     preselected_skill: str | None = None,
     filter_choice: str | None = None,
     keyword_choice: str | None = None,
+    preselected_skills: list[str] | None = None,
 ):
     """Xử lý xóa skill cho một AI Agent cụ thể (CHỈ tác động lên Agent đó)."""
     skills = get_agent_skills(agent_path)
@@ -119,15 +209,17 @@ def handle_remove_for_single_agent(
         print(f"\n{Fore.YELLOW}>>> Không có Skill nào được cài đặt trong {agent_label} ({agent_path}).{Style.RESET_ALL}")
         sys.exit(0)
 
+    requested_skills = list(preselected_skills) if preselected_skills is not None else ([preselected_skill] if preselected_skill else [])
+
     if keyword_choice:
         skills = [s for s in skills if keyword_choice.lower() in s.lower()]
-        if not skills and not preselected_skill:
+        if not skills and not requested_skills:
             print(f"\n{Fore.YELLOW}ℹ️ Không tìm thấy Skill nào trong {agent_label} chứa từ khóa '--key {keyword_choice}'.{Style.RESET_ALL}")
             sys.exit(0)
 
     if filter_choice:
         skills = [s for s in skills if get_skill_invocation_state(os.path.join(agent_path, s)) == filter_choice]
-        if not skills and not preselected_skill:
+        if not skills and not requested_skills:
             lbl = "BẬT" if filter_choice == "on-invocation" else "TẮT"
             kw_msg = f" và từ khóa '--key {keyword_choice}'" if keyword_choice else ""
             print(f"\n{Fore.YELLOW}ℹ️ Không tìm thấy Skill nào trong {agent_label} khớp với bộ lọc '--filter {filter_choice}' (không có skill nào đang {lbl}{kw_msg}).{Style.RESET_ALL}")
@@ -135,25 +227,35 @@ def handle_remove_for_single_agent(
 
     chosen_skills = []
 
-    if preselected_skill:
-        if keyword_choice and keyword_choice.lower() not in preselected_skill.lower():
-            print(f"\n{Fore.YELLOW}⚠️ Bỏ qua Skill '{preselected_skill}' vì không khớp với từ khóa (--key {keyword_choice}).{Style.RESET_ALL}")
-            sys.exit(0)
-        for s in skills:
-            if s.lower() == preselected_skill.lower():
-                chosen_skills.append(s)
-                break
-        if not chosen_skills:
+    if requested_skills:
+        seen_lower: set[str] = set()
+        for req in requested_skills:
+            if keyword_choice and keyword_choice.lower() not in req.lower():
+                print(f"\n{Fore.YELLOW}⚠️ Bỏ qua Skill '{req}' vì không khớp với từ khóa (--key {keyword_choice}).{Style.RESET_ALL}")
+                continue
+            matched_one = next((s for s in skills if s.lower() == req.lower()), None)
+            if matched_one is not None:
+                if matched_one.lower() not in seen_lower:
+                    seen_lower.add(matched_one.lower())
+                    chosen_skills.append(matched_one)
+                continue
             if filter_choice:
                 all_agent_skills = get_agent_skills(agent_path)
-                for s in all_agent_skills:
-                    if s.lower() == preselected_skill.lower():
-                        st = get_skill_invocation_state(os.path.join(agent_path, s))
-                        lbl_cur = "TẮT" if st == "off-invocation" else "BẬT"
-                        lbl_req = "BẬT" if filter_choice == "on-invocation" else "TẮT"
-                        print(f"\n{Fore.YELLOW}⚠️ Bỏ qua Skill '{preselected_skill}' vì trạng thái hiện tại trong {agent_label} ({lbl_cur}) không khớp với bộ lọc (--filter {filter_choice} - yêu cầu {lbl_req}).{Style.RESET_ALL}")
-                        sys.exit(0)
-            print(f"{Fore.RED}❌ Lỗi: Không tìm thấy Skill '{preselected_skill}' trong {agent_label}.{Style.RESET_ALL}")
+                matched_unfiltered = next((s for s in all_agent_skills if s.lower() == req.lower()), None)
+                if matched_unfiltered is not None:
+                    st = get_skill_invocation_state(os.path.join(agent_path, matched_unfiltered))
+                    lbl_cur = "TẮT" if st == "off-invocation" else "BẬT"
+                    lbl_req = "BẬT" if filter_choice == "on-invocation" else "TẮT"
+                    print(f"\n{Fore.YELLOW}⚠️ Bỏ qua Skill '{req}' vì trạng thái hiện tại trong {agent_label} ({lbl_cur}) không khớp với bộ lọc (--filter {filter_choice} - yêu cầu {lbl_req}).{Style.RESET_ALL}")
+                    continue
+            print(f"{Fore.YELLOW}⚠️ Không tìm thấy Skill '{req}' trong {agent_label}.{Style.RESET_ALL}")
+        if not chosen_skills:
+            if len(requested_skills) == 1 and (
+                (keyword_choice and keyword_choice.lower() not in requested_skills[0].lower())
+                or filter_choice
+            ):
+                sys.exit(0)
+            print(f"{Fore.RED}❌ Lỗi: Không có Skill hợp lệ nào được tìm thấy trong {agent_label}.{Style.RESET_ALL}")
             print(f">>> Danh sách các Skill hiện có tại {agent_path}:")
             for idx, s in enumerate(skills, 1):
                 print(f"  [{idx}] {s}")
@@ -168,38 +270,14 @@ def handle_remove_for_single_agent(
             print(f"  [a] Xóa TẤT CẢ các Skill trên ({len(skills)} skills)")
         print()
 
-        prompt_msg = "Nhập số thứ tự (vd: 1 hoặc 1 2 4), tên Skill, hoặc 'a' để xóa tất cả ('q' để hủy): "
-        user_choice = input(prompt_msg).strip()
-
-        if not user_choice or user_choice.lower() in ("q", "quit", "exit"):
-            print(">>> Hủy thao tác an toàn.")
-            sys.exit(0)
-        elif user_choice.lower() in ("a", "all", "*"):
-            chosen_skills = list(skills)
-        else:
-            num_tokens = re.findall(r"\d+", user_choice)
-            if num_tokens and not re.sub(r"[\d\s,]", "", user_choice):
-                chosen_indices = [int(n) for n in num_tokens]
-                for idx in chosen_indices:
-                    if 1 <= idx <= len(skills):
-                        skill_candidate = skills[idx - 1]
-                        if skill_candidate not in chosen_skills:
-                            chosen_skills.append(skill_candidate)
-                    else:
-                        print(f"{Fore.YELLOW}⚠️ Bỏ qua số thứ tự ngoài phạm vi: {idx}{Style.RESET_ALL}")
-                if not chosen_skills:
-                    print(f"{Fore.RED}❌ Lỗi: Không có số thứ tự nào hợp lệ.{Style.RESET_ALL}")
-                    sys.exit(1)
-            else:
-                matched_skill = None
-                for s in skills:
-                    if s.lower() == user_choice.lower():
-                        matched_skill = s
-                        break
-                if not matched_skill:
-                    print(f"{Fore.RED}❌ Lỗi: Không tìm thấy Skill '{user_choice}' trong {agent_label}.{Style.RESET_ALL}")
-                    sys.exit(1)
-                chosen_skills.append(matched_skill)
+        prompt_msg = "Nhập số thứ tự hoặc tên Skill (vd: 1 2 4 hoặc skill-a skill-b), hoặc 'a' để xóa tất cả ('q' để hủy): "
+        chosen_skills = _prompt_multi_selection(
+            prompt_msg,
+            skills,
+            get_name=lambda s: s,
+            find_match=lambda tok: next((s for s in skills if s.lower() == tok.lower()), None),
+            scope_label=agent_label,
+        )
 
     if len(chosen_skills) == 1:
         skill_name = chosen_skills[0]
@@ -258,10 +336,12 @@ def handle_remove_for_all_agents(
     preselected_skill: str | None = None,
     filter_choice: str | None = None,
     keyword_choice: str | None = None,
+    preselected_skills: list[str] | None = None,
 ):
     """Xử lý rà soát và xóa các skill trên cả 3 AI Agent (CHỈ tác động lên Agent)."""
     filter_tag = format_filter_tag(keyword_choice, filter_choice)
     print(f"\n>>> Đang rà soát Skill trên cả 3 AI Agent (Antigravity, Codex, Claude Code){filter_tag}...")
+    requested_skills = list(preselected_skills) if preselected_skills is not None else ([preselected_skill] if preselected_skill else [])
 
     agent_skills_map = {}
     for label, path in ALL_AGENTS:
@@ -295,7 +375,7 @@ def handle_remove_for_all_agents(
         skill_occurrences = [
             item for item in skill_occurrences if keyword_choice.lower() in item["name"].lower()
         ]
-        if not skill_occurrences and not preselected_skill:
+        if not skill_occurrences and not requested_skills:
             print(f"\n{Fore.YELLOW}ℹ️ Không có Skill chung nào giữa các AI Agent chứa từ khóa '--key {keyword_choice}'.{Style.RESET_ALL}")
             sys.exit(0)
 
@@ -308,7 +388,7 @@ def handle_remove_for_all_agents(
                 filtered_occurrences.append(item)
         skill_occurrences = filtered_occurrences
 
-        if not skill_occurrences and not preselected_skill:
+        if not skill_occurrences and not requested_skills:
             lbl = "BẬT" if filter_choice == "on-invocation" else "TẮT"
             kw_msg = f" và từ khóa '--key {keyword_choice}'" if keyword_choice else ""
             print(f"\n{Fore.YELLOW}ℹ️ Không có Skill chung nào giữa các AI Agent khớp với bộ lọc '--filter {filter_choice}' (không có skill nào đang {lbl}{kw_msg}).{Style.RESET_ALL}")
@@ -316,26 +396,40 @@ def handle_remove_for_all_agents(
 
     chosen_items = []
 
-    if preselected_skill:
-        if keyword_choice and keyword_choice.lower() not in preselected_skill.lower():
-            print(f"\n{Fore.YELLOW}⚠️ Bỏ qua Skill '{preselected_skill}' vì không khớp với từ khóa (--key {keyword_choice}).{Style.RESET_ALL}")
-            sys.exit(0)
-        for item in skill_occurrences:
-            if item["name"].lower() == preselected_skill.lower():
-                chosen_items.append(item)
-                break
-        if not chosen_items:
+    if requested_skills:
+        seen_lower: set[str] = set()
+        for req in requested_skills:
+            if keyword_choice and keyword_choice.lower() not in req.lower():
+                print(f"\n{Fore.YELLOW}⚠️ Bỏ qua Skill '{req}' vì không khớp với từ khóa (--key {keyword_choice}).{Style.RESET_ALL}")
+                continue
+            matched_item = next((item for item in skill_occurrences if item["name"].lower() == req.lower()), None)
+            if matched_item is not None:
+                if matched_item["name"].lower() not in seen_lower:
+                    seen_lower.add(matched_item["name"].lower())
+                    chosen_items.append(matched_item)
+                continue
             if filter_choice:
+                skipped = False
                 for label, path in ALL_AGENTS:
-                    cand_path = os.path.join(path, preselected_skill)
+                    cand_path = os.path.join(path, req)
                     if os.path.exists(cand_path):
                         st = get_skill_invocation_state(cand_path)
                         if st != filter_choice:
                             lbl_cur = "TẮT" if st == "off-invocation" else "BẬT"
                             lbl_req = "BẬT" if filter_choice == "on-invocation" else "TẮT"
-                            print(f"\n{Fore.YELLOW}⚠️ Bỏ qua Skill '{preselected_skill}' vì trạng thái hiện tại ({lbl_cur}) không khớp với bộ lọc (--filter {filter_choice} - yêu cầu {lbl_req}).{Style.RESET_ALL}")
-                            sys.exit(0)
-            print(f"{Fore.RED}❌ Lỗi: Skill '{preselected_skill}' không nằm trong danh sách Skill chung giữa các Agent.{Style.RESET_ALL}")
+                            print(f"\n{Fore.YELLOW}⚠️ Bỏ qua Skill '{req}' vì trạng thái hiện tại ({lbl_cur}) không khớp với bộ lọc (--filter {filter_choice} - yêu cầu {lbl_req}).{Style.RESET_ALL}")
+                            skipped = True
+                            break
+                if skipped:
+                    continue
+            print(f"{Fore.YELLOW}⚠️ Skill '{req}' không nằm trong danh sách Skill chung giữa các Agent.{Style.RESET_ALL}")
+        if not chosen_items:
+            if len(requested_skills) == 1 and (
+                (keyword_choice and keyword_choice.lower() not in requested_skills[0].lower())
+                or filter_choice
+            ):
+                sys.exit(0)
+            print(f"{Fore.RED}❌ Lỗi: Không có Skill chung hợp lệ nào được tìm thấy.{Style.RESET_ALL}")
             print(f">>> Danh sách các Skill chung hiện có:")
             for idx, item in enumerate(skill_occurrences, 1):
                 agent_labels = ", ".join([lbl for lbl, _ in item["agents"]])
@@ -354,38 +448,14 @@ def handle_remove_for_all_agents(
             print(f"  [a] Xóa TẤT CẢ các Skill chung trên ({len(skill_occurrences)} skills)")
         print()
 
-        prompt_msg = "Nhập số thứ tự (vd: 1 hoặc 1 2 4), tên Skill, hoặc 'a' để xóa tất cả ('q' để hủy): "
-        user_choice = input(prompt_msg).strip()
-
-        if not user_choice or user_choice.lower() in ("q", "quit", "exit"):
-            print(">>> Hủy thao tác an toàn.")
-            sys.exit(0)
-        elif user_choice.lower() in ("a", "all", "*"):
-            chosen_items = list(skill_occurrences)
-        else:
-            num_tokens = re.findall(r"\d+", user_choice)
-            if num_tokens and not re.sub(r"[\d\s,]", "", user_choice):
-                chosen_indices = [int(n) for n in num_tokens]
-                for idx in chosen_indices:
-                    if 1 <= idx <= len(skill_occurrences):
-                        candidate_item = skill_occurrences[idx - 1]
-                        if candidate_item not in chosen_items:
-                            chosen_items.append(candidate_item)
-                    else:
-                        print(f"{Fore.YELLOW}⚠️ Bỏ qua số thứ tự ngoài phạm vi: {idx}{Style.RESET_ALL}")
-                if not chosen_items:
-                    print(f"{Fore.RED}❌ Lỗi: Không có số thứ tự nào hợp lệ.{Style.RESET_ALL}")
-                    sys.exit(1)
-            else:
-                matched_item = None
-                for item in skill_occurrences:
-                    if item["name"].lower() == user_choice.lower():
-                        matched_item = item
-                        break
-                if not matched_item:
-                    print(f"{Fore.RED}❌ Lỗi: Không tìm thấy Skill '{user_choice}' trong danh sách Skill chung.{Style.RESET_ALL}")
-                    sys.exit(1)
-                chosen_items.append(matched_item)
+        prompt_msg = "Nhập số thứ tự hoặc tên Skill (vd: 1 2 4 hoặc skill-a skill-b), hoặc 'a' để xóa tất cả ('q' để hủy): "
+        chosen_items = _prompt_multi_selection(
+            prompt_msg,
+            skill_occurrences,
+            get_name=lambda item: item["name"],
+            find_match=lambda tok: next((item for item in skill_occurrences if item["name"].lower() == tok.lower()), None),
+            scope_label="danh sách Skill chung",
+        )
 
     if len(chosen_items) == 1:
         chosen_item = chosen_items[0]
@@ -494,35 +564,50 @@ def handle_remove_for_central_repo(
     preselected_skill: str | None = None,
     filter_choice: str | None = None,
     keyword_choice: str | None = None,
+    preselected_skills: list[str] | None = None,
 ):
     """
     Xóa Skill khỏi kho lưu trữ trung tâm SKILLS_FOLDER_PATH (Mode Repo-Only).
     Yêu cầu bước xác nhận an toàn tuyệt đối trước khi xóa vĩnh viễn.
     """
-    available_skills = load_central_repo_skills(preselected_skill, filter_choice, keyword_choice)
+    requested_skills = list(preselected_skills) if preselected_skills is not None else ([preselected_skill] if preselected_skill else [])
+    available_skills = load_central_repo_skills(requested_skills[0] if requested_skills else None, filter_choice, keyword_choice)
 
     chosen_paths = []
 
-    if preselected_skill:
-        found = find_skill_folder(SKILLS_FOLDER_PATH, preselected_skill)
-        if not found:
-            print(f"{Fore.RED}❌ Lỗi: Không tìm thấy Skill '{preselected_skill}' trong kho lưu trữ {SKILLS_FOLDER_PATH}.{Style.RESET_ALL}")
+    if requested_skills:
+        seen_paths: set[str] = set()
+        for req in requested_skills:
+            found = find_skill_folder(SKILLS_FOLDER_PATH, req)
+            if not found:
+                print(f"{Fore.YELLOW}⚠️ Không tìm thấy Skill '{req}' trong kho lưu trữ {SKILLS_FOLDER_PATH}.{Style.RESET_ALL}")
+                continue
+            rel_found = os.path.relpath(found, SKILLS_FOLDER_PATH).replace("\\", "/")
+            if keyword_choice and keyword_choice.lower() not in rel_found.lower():
+                print(f"\n{Fore.YELLOW}⚠️ Bỏ qua Skill '{req}' vì không khớp với từ khóa (--key {keyword_choice}).{Style.RESET_ALL}")
+                continue
+            if filter_choice:
+                st = get_skill_invocation_state(found)
+                if st != filter_choice:
+                    lbl_cur = "TẮT" if st == "off-invocation" else "BẬT"
+                    lbl_req = "BẬT" if filter_choice == "on-invocation" else "TẮT"
+                    print(f"\n{Fore.YELLOW}⚠️ Bỏ qua Skill '{req}' vì trạng thái hiện tại trong kho ({lbl_cur}) không khớp với bộ lọc (--filter {filter_choice} - yêu cầu {lbl_req}).{Style.RESET_ALL}")
+                    continue
+            norm_found = os.path.normpath(found)
+            if norm_found not in seen_paths:
+                seen_paths.add(norm_found)
+                chosen_paths.append(norm_found)
+        if not chosen_paths:
+            if len(requested_skills) == 1 and (
+                (keyword_choice and keyword_choice.lower() not in requested_skills[0].lower())
+                or filter_choice
+            ):
+                sys.exit(0)
+            print(f"{Fore.RED}❌ Lỗi: Không có Skill hợp lệ nào được tìm thấy trong kho lưu trữ {SKILLS_FOLDER_PATH}.{Style.RESET_ALL}")
             print(f">>> Danh sách các Skill hiện có trong kho:")
             for idx, s in enumerate(available_skills, 1):
                 print(f"  [{idx}] {s}")
             sys.exit(1)
-        rel_found = os.path.relpath(found, SKILLS_FOLDER_PATH).replace("\\", "/")
-        if keyword_choice and keyword_choice.lower() not in rel_found.lower():
-            print(f"\n{Fore.YELLOW}⚠️ Bỏ qua Skill '{preselected_skill}' vì không khớp với từ khóa (--key {keyword_choice}).{Style.RESET_ALL}")
-            sys.exit(0)
-        if filter_choice:
-            st = get_skill_invocation_state(found)
-            if st != filter_choice:
-                lbl_cur = "TẮT" if st == "off-invocation" else "BẬT"
-                lbl_req = "BẬT" if filter_choice == "on-invocation" else "TẮT"
-                print(f"\n{Fore.YELLOW}⚠️ Bỏ qua Skill '{preselected_skill}' vì trạng thái hiện tại trong kho ({lbl_cur}) không khớp với bộ lọc (--filter {filter_choice} - yêu cầu {lbl_req}).{Style.RESET_ALL}")
-                sys.exit(0)
-        chosen_paths = [found]
     else:
         filter_tag = format_filter_tag(keyword_choice, filter_choice)
         print(f"\n{Fore.RED}=== XÓA SKILL TRONG KHO LƯU TRỮ TRUNG TÂM (REPO-ONLY){filter_tag} ==={Style.RESET_ALL}")
@@ -534,32 +619,14 @@ def handle_remove_for_central_repo(
             print(f"  [ a] Xóa TẤT CẢ các Skill trên ({len(available_skills)} skills)")
         print()
 
-        user_choice = input("Nhập số thứ tự (vd: 1 hoặc 1 2 4), tên Skill, hoặc 'a' ('q' để hủy): ").strip()
-        if not user_choice or user_choice.lower() in ("q", "quit", "exit"):
-            print(">>> Hủy thao tác an toàn.")
-            sys.exit(0)
-        elif user_choice.lower() in ("a", "all", "*"):
-            chosen_paths = [os.path.normpath(os.path.join(SKILLS_FOLDER_PATH, s)) for s in available_skills]
-        else:
-            num_tokens = re.findall(r"\d+", user_choice)
-            if num_tokens and not re.sub(r"[\d\s,]", "", user_choice):
-                chosen_indices = [int(n) for n in num_tokens]
-                for idx in chosen_indices:
-                    if 1 <= idx <= len(available_skills):
-                        p = os.path.normpath(os.path.join(SKILLS_FOLDER_PATH, available_skills[idx - 1]))
-                        if p not in chosen_paths:
-                            chosen_paths.append(p)
-                    else:
-                        print(f"{Fore.YELLOW}⚠️ Bỏ qua số thứ tự ngoài phạm vi: {idx}{Style.RESET_ALL}")
-                if not chosen_paths:
-                    print(f"{Fore.RED}❌ Lỗi: Không có số thứ tự nào hợp lệ.{Style.RESET_ALL}")
-                    sys.exit(1)
-            else:
-                found = find_skill_folder(SKILLS_FOLDER_PATH, user_choice)
-                if not found:
-                    print(f"{Fore.RED}❌ Lỗi: Không tìm thấy Skill '{user_choice}' trong kho {SKILLS_FOLDER_PATH}.{Style.RESET_ALL}")
-                    sys.exit(1)
-                chosen_paths = [found]
+        all_paths = [os.path.normpath(os.path.join(SKILLS_FOLDER_PATH, s)) for s in available_skills]
+        chosen_paths = _prompt_multi_selection(
+            "Nhập số thứ tự hoặc tên Skill (vd: 1 2 4 hoặc skill-a skill-b), hoặc 'a' ('q' để hủy): ",
+            all_paths,
+            get_name=lambda p: os.path.normcase(os.path.normpath(p)),
+            find_match=lambda tok: os.path.normpath(found) if (found := find_skill_folder(SKILLS_FOLDER_PATH, tok)) else None,
+            scope_label=f"kho {SKILLS_FOLDER_PATH}",
+        )
 
     # Xác nhận an toàn
     print(f"\n{Fore.RED}{Style.BRIGHT}⚠️ CẢNH BÁO NGUY HIỂM:{Style.RESET_ALL} Bạn có chắc chắn muốn {Fore.RED}XÓA VĨNH VIỄN{Style.RESET_ALL} {len(chosen_paths)} Skill sau khỏi KHO LƯU TRỮ TRUNG TÂM?")
@@ -597,6 +664,7 @@ def handle_remove_include_agents(
     preselected_skill: str | None = None,
     filter_choice: str | None = None,
     keyword_choice: str | None = None,
+    preselected_skills: list[str] | None = None,
 ):
     """
     Xóa Skill khỏi CẢ KHO LƯU TRỮ TRUNG TÂM lẫn các AI Agent tương ứng (Mode Include-Agent).
@@ -609,27 +677,41 @@ def handle_remove_include_agents(
         print(f"{Fore.RED}❌ Lỗi: Tên AI/LLM '{include_agent_choice}' không hợp lệ.{Style.RESET_ALL}")
         sys.exit(1)
 
-    available_skills = load_central_repo_skills(preselected_skill, filter_choice, keyword_choice)
+    requested_skills = list(preselected_skills) if preselected_skills is not None else ([preselected_skill] if preselected_skill else [])
+    available_skills = load_central_repo_skills(requested_skills[0] if requested_skills else None, filter_choice, keyword_choice)
 
     chosen_central_paths = []
 
-    if preselected_skill:
-        found = find_skill_folder(SKILLS_FOLDER_PATH, preselected_skill)
-        if not found:
-            print(f"{Fore.RED}❌ Lỗi: Không tìm thấy Skill '{preselected_skill}' trong kho lưu trữ {SKILLS_FOLDER_PATH}.{Style.RESET_ALL}")
-            sys.exit(1)
-        rel_found = os.path.relpath(found, SKILLS_FOLDER_PATH).replace("\\", "/")
-        if keyword_choice and keyword_choice.lower() not in rel_found.lower():
-            print(f"\n{Fore.YELLOW}⚠️ Bỏ qua Skill '{preselected_skill}' vì không khớp với từ khóa (--key {keyword_choice}).{Style.RESET_ALL}")
-            sys.exit(0)
-        if filter_choice:
-            st = get_skill_invocation_state(found)
-            if st != filter_choice:
-                lbl_cur = "TẮT" if st == "off-invocation" else "BẬT"
-                lbl_req = "BẬT" if filter_choice == "on-invocation" else "TẮT"
-                print(f"\n{Fore.YELLOW}⚠️ Bỏ qua Skill '{preselected_skill}' vì trạng thái hiện tại trong kho ({lbl_cur}) không khớp với bộ lọc (--filter {filter_choice} - yêu cầu {lbl_req}).{Style.RESET_ALL}")
+    if requested_skills:
+        seen_paths: set[str] = set()
+        for req in requested_skills:
+            found = find_skill_folder(SKILLS_FOLDER_PATH, req)
+            if not found:
+                print(f"{Fore.YELLOW}⚠️ Không tìm thấy Skill '{req}' trong kho lưu trữ {SKILLS_FOLDER_PATH}.{Style.RESET_ALL}")
+                continue
+            rel_found = os.path.relpath(found, SKILLS_FOLDER_PATH).replace("\\", "/")
+            if keyword_choice and keyword_choice.lower() not in rel_found.lower():
+                print(f"\n{Fore.YELLOW}⚠️ Bỏ qua Skill '{req}' vì không khớp với từ khóa (--key {keyword_choice}).{Style.RESET_ALL}")
+                continue
+            if filter_choice:
+                st = get_skill_invocation_state(found)
+                if st != filter_choice:
+                    lbl_cur = "TẮT" if st == "off-invocation" else "BẬT"
+                    lbl_req = "BẬT" if filter_choice == "on-invocation" else "TẮT"
+                    print(f"\n{Fore.YELLOW}⚠️ Bỏ qua Skill '{req}' vì trạng thái hiện tại trong kho ({lbl_cur}) không khớp với bộ lọc (--filter {filter_choice} - yêu cầu {lbl_req}).{Style.RESET_ALL}")
+                    continue
+            norm_found = os.path.normpath(found)
+            if norm_found not in seen_paths:
+                seen_paths.add(norm_found)
+                chosen_central_paths.append(norm_found)
+        if not chosen_central_paths:
+            if len(requested_skills) == 1 and (
+                (keyword_choice and keyword_choice.lower() not in requested_skills[0].lower())
+                or filter_choice
+            ):
                 sys.exit(0)
-        chosen_central_paths = [found]
+            print(f"{Fore.RED}❌ Lỗi: Không có Skill hợp lệ nào được tìm thấy trong kho lưu trữ {SKILLS_FOLDER_PATH}.{Style.RESET_ALL}")
+            sys.exit(1)
     else:
         filter_tag = format_filter_tag(keyword_choice, filter_choice)
         print(f"\n{Fore.RED}=== XÓA SKILL TRONG KHO LƯU TRỮ VÀ CẢ CÁC AI AGENT{filter_tag} ==={Style.RESET_ALL}")
@@ -641,30 +723,14 @@ def handle_remove_include_agents(
             print(f"  [ a] Xóa TẤT CẢ các Skill trên ({len(available_skills)} skills)")
         print()
 
-        user_choice = input("Nhập số thứ tự (vd: 1 hoặc 1 2 4), tên Skill, hoặc 'a' ('q' để hủy): ").strip()
-        if not user_choice or user_choice.lower() in ("q", "quit", "exit"):
-            print(">>> Hủy thao tác an toàn.")
-            sys.exit(0)
-        elif user_choice.lower() in ("a", "all", "*"):
-            chosen_central_paths = [os.path.normpath(os.path.join(SKILLS_FOLDER_PATH, s)) for s in available_skills]
-        else:
-            num_tokens = re.findall(r"\d+", user_choice)
-            if num_tokens and not re.sub(r"[\d\s,]", "", user_choice):
-                chosen_indices = [int(n) for n in num_tokens]
-                for idx in chosen_indices:
-                    if 1 <= idx <= len(available_skills):
-                        p = os.path.normpath(os.path.join(SKILLS_FOLDER_PATH, available_skills[idx - 1]))
-                        if p not in chosen_central_paths:
-                            chosen_central_paths.append(p)
-                if not chosen_central_paths:
-                    print(f"{Fore.RED}❌ Lỗi: Không có số thứ tự nào hợp lệ.{Style.RESET_ALL}")
-                    sys.exit(1)
-            else:
-                found = find_skill_folder(SKILLS_FOLDER_PATH, user_choice)
-                if not found:
-                    print(f"{Fore.RED}❌ Lỗi: Không tìm thấy Skill '{user_choice}' trong kho {SKILLS_FOLDER_PATH}.{Style.RESET_ALL}")
-                    sys.exit(1)
-                chosen_central_paths = [found]
+        all_paths = [os.path.normpath(os.path.join(SKILLS_FOLDER_PATH, s)) for s in available_skills]
+        chosen_central_paths = _prompt_multi_selection(
+            "Nhập số thứ tự hoặc tên Skill (vd: 1 2 4 hoặc skill-a skill-b), hoặc 'a' ('q' để hủy): ",
+            all_paths,
+            get_name=lambda p: os.path.normcase(os.path.normpath(p)),
+            find_match=lambda tok: os.path.normpath(found) if (found := find_skill_folder(SKILLS_FOLDER_PATH, tok)) else None,
+            scope_label=f"kho {SKILLS_FOLDER_PATH}",
+        )
 
     # Xây dựng danh sách xóa tổng thể
     deletion_plan = []
@@ -818,15 +884,15 @@ def main():
         print(f"{Fore.RED}❌ Lỗi: Không thể dùng đồng thời cờ độc lập (--agent/--ai/--llm) và cờ đồng bộ (--include-agent/--include-ai/--include-llm). Vui lòng chỉ chọn 1 trong 2.{Style.RESET_ALL}")
         sys.exit(1)
 
-    preselected_skill = positional_args[0] if len(positional_args) > 0 else None
+    preselected_skills = positional_args if positional_args else None
 
     # Case 1: Agent-Only mode
     if ai_choice is not None:
         if ai_choice == "all":
-            handle_remove_for_all_agents(preselected_skill, filter_choice, keyword_choice)
+            handle_remove_for_all_agents(filter_choice=filter_choice, keyword_choice=keyword_choice, preselected_skills=preselected_skills)
         elif ai_choice in LLM_TARGETS:
             agent_label, agent_path = LLM_TARGETS[ai_choice]
-            handle_remove_for_single_agent(agent_label, agent_path, preselected_skill, filter_choice, keyword_choice)
+            handle_remove_for_single_agent(agent_label, agent_path, filter_choice=filter_choice, keyword_choice=keyword_choice, preselected_skills=preselected_skills)
         else:
             print(f"{Fore.RED}❌ Lỗi: Tên AI/LLM '{ai_choice}' không hợp lệ.{Style.RESET_ALL}")
             print("Các lựa chọn hợp lệ:")
@@ -838,11 +904,11 @@ def main():
 
     # Case 2: Include-Agent mode
     elif include_agent_choice is not None:
-        handle_remove_include_agents(include_agent_choice, preselected_skill, filter_choice, keyword_choice)
+        handle_remove_include_agents(include_agent_choice, filter_choice=filter_choice, keyword_choice=keyword_choice, preselected_skills=preselected_skills)
 
     # Case 3: Repo-Only mode (không cờ)
     else:
-        handle_remove_for_central_repo(preselected_skill, filter_choice, keyword_choice)
+        handle_remove_for_central_repo(filter_choice=filter_choice, keyword_choice=keyword_choice, preselected_skills=preselected_skills)
 
 
 if __name__ == "__main__":

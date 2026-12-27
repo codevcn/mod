@@ -409,7 +409,7 @@ def execute_agent_only_mode(action: str, skill_name_input: str | None, ai_choice
             print(f"  [ a] Áp dụng cho TẤT CẢ các Skill trên ({len(skills)} skills)")
             print()
 
-            user_choice = input("Nhập số thứ tự (vd: 1 hoặc 1 2 4), tên Skill, hoặc 'a' ('q' để hủy): ").strip()
+            user_choice = input("Nhập số thứ tự (vd: 1 hoặc 1 2 4), tên Skill, hoặc 'a' để áp dụng cho tất cả ('q' để hủy): ").strip()
             if not user_choice or user_choice.lower() in ("q", "quit", "exit"):
                 print(">>> Đã hủy thao tác an toàn.")
                 sys.exit(0)
@@ -462,7 +462,7 @@ def execute_agent_only_mode(action: str, skill_name_input: str | None, ai_choice
             print(f"  [ a] Áp dụng cho TẤT CẢ các Skill trên ({len(sorted_names)} skills)")
             print()
 
-            user_choice = input("Nhập số thứ tự (vd: 1 hoặc 1 2 4), tên Skill, hoặc 'a' ('q' để hủy): ").strip()
+            user_choice = input("Nhập số thứ tự (vd: 1 hoặc 1 2 4), tên Skill, hoặc 'a' để áp dụng cho tất cả ('q' để hủy): ").strip()
             if not user_choice or user_choice.lower() in ("q", "quit", "exit"):
                 print(">>> Đã hủy thao tác an toàn.")
                 sys.exit(0)
@@ -579,7 +579,7 @@ def execute_project_mode(action: str, skill_name_input: str | None, project_root
         print(f"  [ a] Áp dụng cho TẤT CẢ các Skill trên ({len(available_skills)} skills)")
         print()
 
-        user_choice = input("Nhập số thứ tự (vd: 1 hoặc 1 2 4), tên Skill, hoặc 'a' ('q' để hủy): ").strip()
+        user_choice = input("Nhập số thứ tự (vd: 1 hoặc 1 2 4), tên Skill, hoặc 'a' để áp dụng cho tất cả ('q' để hủy): ").strip()
         if not user_choice or user_choice.lower() in ("q", "quit", "exit"):
             print(">>> Đã hủy thao tác an toàn.")
             sys.exit(0)
@@ -721,7 +721,7 @@ def execute_repo_mode(action: str, skill_name_input: str | None, include_choice:
         print(f"  [ a] Áp dụng cho TẤT CẢ các Skill trên ({len(available_skills)} skills)")
         print()
 
-        user_choice = input("Nhập số thứ tự (vd: 1 hoặc 1 2 4), tên Skill, hoặc 'a' ('q' để hủy): ").strip()
+        user_choice = input("Nhập số thứ tự (vd: 1 hoặc 1 2 4), tên Skill, hoặc 'a' để áp dụng cho tất cả ('q' để hủy): ").strip()
         if not user_choice or user_choice.lower() in ("q", "quit", "exit"):
             print(">>> Đã hủy thao tác an toàn.")
             sys.exit(0)

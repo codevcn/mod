@@ -1,3 +1,4 @@
+import re
 import sys
 import subprocess
 import os
@@ -10,7 +11,10 @@ if SRC_DIR not in sys.path:
 
 from pathlib import Path
 from configs.app_paths import resolve_gdrive_config_path
+from configs.commands import TYPE_ACTION_MAP
+from utils.errors import InvalidActionError, MissingActionError, handle_cli_error
 from utils.notifications import get_notifier
+from utils.process_exec import resolve_executable
 
 GDRIVE_ACTION_SYNC = "sync"
 GDRIVE_ACTION_GUIDE = "guide"
@@ -21,6 +25,10 @@ GDRIVE_ACTION_DEL_FD = "del-fd"
 GDRIVE_ACTION_URL = "url"
 GDRIVE_ACTION_LINK = "link"
 GDRIVE_ACTION_DL = "dl"
+GDRIVE_ACTION_BACKUP_DATA = "backup-data"
+GDRIVE_ACTION_SETUP = "setup"
+
+SUPPORTED_ACTIONS = list(TYPE_ACTION_MAP.get("gdrive", ()))
 
 # Thư mục feature (chỉ đọc hướng dẫn AUTH_GUIDE.txt) và file cấu hình lưu tại USER_DATA_DIR
 FEATURE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -58,17 +66,25 @@ def save_remote_name(remote_name):
 
 
 def check_remote_exists(remote_name):
-    """Kiểm tra xem tên remote có thực sự tồn tại trong hệ thống rclone hay không."""
+    """Kiểm tra xem tên remote có thực sự tồn tại (khớp chính xác từng dòng) trong rclone hay không."""
+    rclone_exe = resolve_executable("rclone") or "rclone"
+    target = (remote_name or "").strip()
+    if not target:
+        return False
+    if not target.endswith(":"):
+        target += ":"
     try:
         result = subprocess.run(
-            ["rclone", "listremotes"],
+            [rclone_exe, "listremotes"],
             stdout=subprocess.PIPE,
             text=True,
             encoding="utf-8",
             check=True,
+            shell=False,
         )
-        return remote_name in result.stdout
-    except subprocess.CalledProcessError:
+        known_remotes = {line.strip() for line in result.stdout.splitlines() if line.strip()}
+        return target in known_remotes
+    except (subprocess.CalledProcessError, FileNotFoundError):
         return False
 
 
@@ -292,11 +308,178 @@ def list_directories(target_path, remote_name, is_deep=False, is_file=False):
         print(f"Lỗi khi thực thi rclone lấy danh sách: {e}")
 
 
-def display_auth_guide():
-    subprocess.Popen(
-        ["notepad.exe", str(AUTH_GUIDE_FILE)],
-        shell=False,
+def _render_guide_line_rich(line: str):
+    """Tô màu ngữ nghĩa từng dòng của AUTH_GUIDE.txt bằng rich.text.Text."""
+    from rich.text import Text
+
+    stripped = line.strip()
+    if not stripped:
+        return Text("")
+
+    # Đường phân cách nhỏ
+    if re.match(r"^-{10,}$", stripped):
+        return Text(line, style="bright_black")
+
+    # Banner tiêu đề có mũi tên ===> ... <===
+    if stripped.startswith("===>") and stripped.endswith("<==="):
+        return Text(line, style="bold bright_green")
+
+    # Tiêu đề bước / mục chính
+    if re.match(r"^(BƯỚC\s+\d+:|\d+\.\s+[A-ZÀ-ỸĐ][A-ZÀ-ỸĐ0-9\s`()\-/]+|LƯU Ý QUAN TRỌNG|TẠI SAO\b|CÁC BƯỚC THỰC HIỆN)", stripped):
+        return Text(line, style="bold bright_yellow")
+
+    # Cảnh báo nghiêm trọng
+    if stripped.startswith("***") or "KHÔNG chọn" in stripped or "BẮT BUỘC" in stripped:
+        return Text(line, style="bold bright_red")
+
+    # Dòng prompt cấu hình rclone hoặc PowerShell transcript
+    if re.match(r"^(PS\s+[A-Z]:\\|[A-Z]:\\[^>]*>|client_id>|client_secret>|scope>|service_account_file>|name>|Storage>|y/n>|y/e/d>|n/s/q>|e/n/d/r/c/s/q>)", stripped):
+        t = Text()
+        if ">" in line:
+            head, tail = line.split(">", 1)
+            t.append(head + ">", style="bold magenta")
+            t.append(tail, style="bright_white")
+            return t
+        return Text(line, style="bold magenta")
+
+    # Dòng lệnh CLI thực thi (mod / rclone / winget)
+    if re.match(r"^(mod|rclone|winget)\s+", stripped):
+        t = Text()
+        lead_ws = line[: len(line) - len(line.lstrip())]
+        t.append(lead_ws)
+        token_re = re.compile(r'("[^"]*"|--?[A-Za-z0-9_-]+|:[A-Za-z0-9_/-]*|\S+|\s+)')
+        is_first = True
+        for m in token_re.finditer(stripped):
+            tok = m.group(0)
+            if tok.isspace():
+                t.append(tok)
+            elif tok.startswith('"') and tok.endswith('"'):
+                t.append(tok, style="bright_yellow")
+                is_first = False
+            elif tok.startswith("-"):
+                t.append(tok, style="bold bright_cyan")
+                is_first = False
+            elif is_first:
+                t.append(tok, style="bold bright_green")
+                is_first = False
+            else:
+                t.append(tok, style="bright_white")
+        return t
+
+    # Highlight nhãn "Key : Value" (vd: Name :, Storage:, Scope :, Options:)
+    kv_match = re.match(r"^(\s*(?:[-*]\s+)?)(Name|Storage|Scope|Client ID|Client Secret|Redirect URL|LƯU Ý|Ghi chú|Remote nguồn[^:]*|Remote đích[^:]*)(\s*:\s*)(.*)$", line)
+    if kv_match:
+        prefix, key, sep, val = kv_match.groups()
+        t = Text()
+        t.append(prefix, style="cyan")
+        t.append(key + sep, style="bold cyan")
+        t.append(val, style="white")
+        return t
+
+    # Highlight URL, inline backticks `...`, và từ khóa LƯU Ý trong dòng văn bản thường
+    t = Text()
+    inline_re = re.compile(r"(https?://\S+|`[^`]+`|LƯU Ý:|drive\.readonly|drive\.appfolder|invalid_grant)")
+    pos = 0
+    for m in inline_re.finditer(line):
+        if m.start() > pos:
+            base_style = "bright_black" if stripped.startswith("(") and stripped.endswith(")") else "white"
+            t.append(line[pos : m.start()], style=base_style)
+        tok = m.group(0)
+        if tok.startswith(("http://", "https://")):
+            t.append(tok, style="underline bright_blue")
+        elif tok.startswith("`") and tok.endswith("`"):
+            t.append(tok[1:-1], style="bold bright_cyan")
+        elif tok == "LƯU Ý:":
+            t.append(tok, style="bold bright_yellow")
+        elif tok in ("drive.appfolder", "invalid_grant"):
+            t.append(tok, style="bold bright_red")
+        else:
+            t.append(tok, style="bold bright_green")
+        pos = m.end()
+    if pos < len(line):
+        base_style = "bright_black" if stripped.startswith("(") and stripped.endswith(")") else "white"
+        t.append(line[pos:], style=base_style)
+    return t
+
+
+def _print_auth_guide_colorful(content: str) -> None:
+    """In nội dung AUTH_GUIDE.txt ra terminal dạng colorful log bằng thư viện rich."""
+    try:
+        from rich import box
+        from rich.console import Console
+        from rich.panel import Panel
+    except ImportError:
+        print(content)
+        return
+
+    console = Console()
+    lines = content.splitlines()
+    i = 0
+    console.print()
+    while i < len(lines):
+        stripped = lines[i].strip()
+        # Gom block tiêu đề lớn: ===...=== / title lines / ===...===
+        if (
+            re.match(r"^={10,}$", stripped)
+            and i + 2 < len(lines)
+            and not re.match(r"^={10,}$", lines[i + 1].strip())
+        ):
+            j = i + 1
+            title_lines: list[str] = []
+            while j < len(lines) and not re.match(r"^={10,}$", lines[j].strip()):
+                title_lines.append(lines[j].strip())
+                j += 1
+            if j < len(lines) and re.match(r"^={10,}$", lines[j].strip()) and title_lines:
+                title_text = "\n".join(tl for tl in title_lines if tl)
+                console.print(
+                    Panel(
+                        f"[bold bright_cyan]{title_text}[/bold bright_cyan]",
+                        box=box.ROUNDED,
+                        border_style="cyan",
+                        padding=(0, 2),
+                    )
+                )
+                i = j + 1
+                continue
+
+        console.print(_render_guide_line_rich(lines[i]))
+        i += 1
+
+    console.print()
+    console.print(
+        "[bold bright_yellow]💡 Mẹo:[/bold bright_yellow] "
+        "Chạy [bold bright_cyan]mod gdrive guide --notepad[/bold bright_cyan] "
+        "(hoặc [bold bright_cyan]-n[/bold bright_cyan]) để mở toàn văn hướng dẫn trong Notepad."
     )
+    console.print()
+
+
+def display_auth_guide(args: list[str] | None = None):
+    raw_args = list(args or [])
+    use_notepad = False
+    for arg in raw_args:
+        if arg in ("--notepad", "-n"):
+            use_notepad = True
+        else:
+            print(f"\033[91m❌ Lỗi: Tham số hoặc cờ không hợp lệ '{arg}'.\033[0m")
+            print("\033[93m💡 Cú pháp: mod gdrive guide [--notepad | -n]\033[0m")
+            sys.exit(1)
+
+    if not os.path.isfile(AUTH_GUIDE_FILE):
+        print(f"\033[91m❌ Lỗi: Không tìm thấy file hướng dẫn tại `{AUTH_GUIDE_FILE}`.\033[0m")
+        sys.exit(1)
+
+    if use_notepad:
+        notepad_exe = resolve_executable("notepad.exe") or "notepad.exe"
+        print(f"\033[92m>>> Đang mở hướng dẫn trong Notepad:\033[0m \033[96m{AUTH_GUIDE_FILE}\033[0m")
+        subprocess.Popen(
+            [notepad_exe, str(AUTH_GUIDE_FILE)],
+            shell=False,
+        )
+        sys.exit(0)
+
+    content = Path(AUTH_GUIDE_FILE).read_text(encoding="utf-8", errors="replace")
+    _print_auth_guide_colorful(content)
     sys.exit(0)
 
 
@@ -403,46 +586,158 @@ def reset_config():
     sys.exit(0)
 
 
+def _format_bytes_compact(num_bytes: int | float | None) -> str:
+    if num_bytes is None or not isinstance(num_bytes, (int, float)) or num_bytes < 0:
+        return "Không xác định"
+    val = float(num_bytes)
+    for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
+        if val < 1024.0 or unit == "TiB":
+            return f"{int(val)} B" if unit == "B" else f"{val:.2f} {unit}"
+        val /= 1024.0
+    return f"{val:.2f} TiB"
+
+
 def show_remote_info(remote_name):
-    print(f"--- Thông tin cấu hình và dung lượng của remote: {remote_name} ---")
+    cyan_b = "\033[96;1m"
+    green = "\033[92m"
+    yellow = "\033[93m"
+    red = "\033[91m"
+    white = "\033[97m"
+    gray = "\033[90m"
+    reset = "\033[0m"
 
-    clean_remote = remote_name.rstrip(":")
+    norm_remote = (remote_name or "").strip()
+    if not norm_remote.endswith(":"):
+        norm_remote += ":"
+    clean_remote = norm_remote.rstrip(":")
+    rclone_exe = resolve_executable("rclone") or "rclone"
 
+    default_remote = (load_remote_name() or "").strip()
+    default_badge = f" {cyan_b}(mặc định sync/list/dl){reset}" if default_remote.lower() == norm_remote.lower() else ""
+
+    print(f"\n{cyan_b}☁️  THÔNG TIN REMOTE GOOGLE DRIVE: {norm_remote}{reset}{default_badge}")
+    print(f"{gray}{'─' * 74}{reset}")
+
+    # 1. Dung lượng qua `rclone about --json` (chụp stderr để không xì CRITICAL thô)
+    print(f"{cyan_b}▸ Dung lượng tài khoản{reset}")
     try:
         about_result = subprocess.run(
-            ["rclone", "about", remote_name],
+            [rclone_exe, "about", norm_remote, "--json"],
             stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
             encoding="utf-8",
-            check=True,
+            errors="replace",
+            shell=False,
+            timeout=30,
         )
-        print(">> Thông tin dung lượng:")
-        print(about_result.stdout.strip())
-        print("-" * 50)
-    except subprocess.CalledProcessError:
-        print(
-            ">> Không thể lấy thông tin dung lượng (có thể remote không hỗ trợ tính năng này)."
-        )
-        print("-" * 50)
+        if about_result.returncode == 0 and about_result.stdout.strip():
+            try:
+                data = json.loads(about_result.stdout)
+                if isinstance(data, dict):
+                    total = data.get("total")
+                    used = data.get("used")
+                    free = data.get("free")
+                    trashed = data.get("trashed")
+                    print(f"  {gray}•{reset} Tổng       : {white}{_format_bytes_compact(total)}{reset}")
+                    print(f"  {gray}•{reset} Đã dùng    : {white}{_format_bytes_compact(used)}{reset}")
+                    if free is not None:
+                        print(f"  {gray}•{reset} Còn trống  : {green}{_format_bytes_compact(free)}{reset}")
+                    if trashed is not None:
+                        print(f"  {gray}•{reset} Thùng rác  : {gray}{_format_bytes_compact(trashed)}{reset}")
+                else:
+                    print(f"  {about_result.stdout.strip()}")
+            except json.JSONDecodeError:
+                print(f"  {about_result.stdout.strip()}")
+        else:
+            err_txt = (about_result.stderr or about_result.stdout).strip()
+            err_low = err_txt.lower()
+            if "empty token found" in err_low:
+                print(f"  {yellow}⚠️  Remote `{norm_remote}` chưa được đăng nhập/xác thực OAuth (chưa có token).{reset}")
+                print(f"  {gray}💡 Chạy: `mod gdrive setup --reconnect {clean_remote}` để đăng nhập lại.{reset}")
+            elif "invalid_grant" in err_low or "token expired" in err_low or "token has been expired" in err_low:
+                print(f"  {yellow}⚠️  Token OAuth của `{norm_remote}` đã hết hạn (chế độ Testing hết hạn sau 7 ngày).{reset}")
+                print(f"  {gray}💡 Chạy: `mod gdrive setup --reconnect {clean_remote}` để gia hạn.{reset}")
+            else:
+                print(f"  {yellow}⚠️  Không thể lấy thông tin dung lượng.{reset}")
+                if err_txt:
+                    print(f"  {gray}Chi tiết: {err_txt.splitlines()[0]}{reset}")
+    except subprocess.TimeoutExpired:
+        print(f"  {yellow}⚠️  Quá thời gian chờ (30s) khi kiểm tra dung lượng `{norm_remote}`.{reset}")
+        print(f"  {gray}💡 Nếu remote đang dùng `client_id mặc định`, hãy gắn `client_id` riêng bằng `mod gdrive setup`.{reset}")
+    except FileNotFoundError:
+        print(f"  {red}❌ Không tìm thấy lệnh `rclone` trong PATH.{reset}")
 
+    # 2. Cấu hình tóm tắt từ `rclone config show` (che token, client_secret và client_id)
+    print(f"\n{cyan_b}▸ Cấu hình trên rclone{reset}")
     try:
         config_result = subprocess.run(
-            ["rclone", "config", "show", clean_remote],
+            [rclone_exe, "config", "show", clean_remote],
             stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
             encoding="utf-8",
-            check=True,
+            errors="replace",
+            shell=False,
+            timeout=15,
         )
-        print(">> Cấu hình thực tế trên rclone:")
-        for line in config_result.stdout.strip().split("\n"):
-            if line.strip().startswith("token ="):
-                print("token = ***_HIDDEN_***")
-            elif line.strip().startswith("client_secret ="):
-                print("client_secret = ***_HIDDEN_***")
+        if config_result.returncode != 0:
+            err_cfg = (config_result.stderr or config_result.stdout).strip()
+            print(f"  {yellow}⚠️  Không lấy được cấu hình chi tiết: {err_cfg or config_result.returncode}{reset}")
+        else:
+            parsed_cfg: dict[str, str] = {}
+            extra_lines: list[tuple[str, str]] = []
+            for raw_line in config_result.stdout.splitlines():
+                s = raw_line.strip()
+                if not s or s.startswith("[") or "=" not in s:
+                    continue
+                k, v = s.split("=", 1)
+                k = k.strip()
+                v = v.strip()
+                parsed_cfg[k.lower()] = v
+                if k.lower() not in ("type", "scope", "client_id", "client_secret", "token", "team_drive"):
+                    extra_lines.append((k, v))
+
+            rtype = parsed_cfg.get("type", "(không rõ)")
+            scope = parsed_cfg.get("scope", "")
+            client_id = parsed_cfg.get("client_id", "")
+            client_secret = parsed_cfg.get("client_secret", "")
+            token = parsed_cfg.get("token", "")
+            team_drive = parsed_cfg.get("team_drive", "")
+
+            print(f"  {gray}•{reset} Loại (type)    : {white}{rtype}{reset}")
+            if scope == "drive.readonly":
+                print(f"  {gray}•{reset} Quyền (scope)  : {green}drive.readonly (chỉ đọc){reset}")
+            elif scope == "drive":
+                print(f"  {gray}•{reset} Quyền (scope)  : {yellow}drive (toàn quyền / full access){reset}")
+            elif scope:
+                print(f"  {gray}•{reset} Quyền (scope)  : {white}{scope}{reset}")
+
+            if client_id:
+                print(f"  {gray}•{reset} Client ID      : {green}Đã cấu hình riêng{reset} {gray}(***_HIDDEN_***){reset}")
             else:
-                print(line)
-    except subprocess.CalledProcessError as e:
-        print(f">> Cảnh báo không lấy được cấu hình chi tiết: {e}")
+                print(f"  {gray}•{reset} Client ID      : {yellow}Mặc định của rclone{reset} {gray}(khuyến nghị tạo riêng){reset}")
+
+            if client_secret:
+                print(f"  {gray}•{reset} Client Secret  : {gray}***_HIDDEN_***{reset}")
+
+            if token:
+                print(f"  {gray}•{reset} OAuth Token    : {green}Đã có token{reset} {gray}(***_HIDDEN_***){reset}")
+            else:
+                print(f"  {gray}•{reset} OAuth Token    : {red}Chưa có token — cần xác thực{reset}")
+
+            if team_drive:
+                print(f"  {gray}•{reset} Shared Drive   : {white}{team_drive}{reset}")
+
+            for k, v in extra_lines:
+                if any(s_word in k.lower() for s_word in ("token", "secret", "password", "pass", "key")):
+                    print(f"  {gray}•{reset} {k:<15}: {gray}***_HIDDEN_***{reset}")
+                else:
+                    print(f"  {gray}•{reset} {k:<15}: {white}{v}{reset}")
+    except (subprocess.SubprocessError, FileNotFoundError) as e:
+        print(f"  {yellow}⚠️  Cảnh báo không lấy được cấu hình chi tiết: {e}{reset}")
+
+    print(f"{gray}{'─' * 74}{reset}\n")
 
 
 def delete_folder_on_remote(target_path, remote_name):
@@ -500,14 +795,36 @@ def get_url_from_remote(target_path, remote_name):
 def switch_actions():
     action = sys.argv[1] if len(sys.argv) > 1 else None
 
-    if action == GDRIVE_ACTION_GUIDE:
-        display_auth_guide()
+    if action == GDRIVE_ACTION_SETUP:
+        from features.sync_to_gdrive.setup_cmd import main as setup_main
+
+        sys.exit(setup_main(sys.argv[2:]))
+    elif action == GDRIVE_ACTION_BACKUP_DATA:
+        from features.sync_to_gdrive.backup_data import main as backup_data_main
+
+        sys.exit(backup_data_main(sys.argv[2:]))
+    elif action == GDRIVE_ACTION_GUIDE:
+        display_auth_guide(sys.argv[2:])
     elif action == GDRIVE_ACTION_RESET:
         reset_config()
     elif action == GDRIVE_ACTION_REMOTE:
-        rclone_remote = load_remote_name()
-        if not rclone_remote or not check_remote_exists(rclone_remote):
-            rclone_remote = run_setup_flow()
+        extra_args = sys.argv[2:]
+        if len(extra_args) > 1:
+            print("\033[91m❌ Lỗi: Cú pháp `mod gdrive remote [remote_name]` chỉ nhận tối đa 1 tên remote.\033[0m")
+            sys.exit(1)
+        if extra_args:
+            req_remote = extra_args[0].strip()
+            if not req_remote.endswith(":"):
+                req_remote += ":"
+            if not check_remote_exists(req_remote):
+                print(f"\033[91m❌ Không tìm thấy remote '{req_remote}' trong rclone.\033[0m")
+                print("\033[93m💡 Chạy `mod gdrive setup --status` để xem danh sách remote hiện có.\033[0m")
+                sys.exit(1)
+            rclone_remote = req_remote
+        else:
+            rclone_remote = load_remote_name()
+            if not rclone_remote or not check_remote_exists(rclone_remote):
+                rclone_remote = run_setup_flow()
         show_remote_info(rclone_remote)
     elif action == GDRIVE_ACTION_DEL_FD:
         target_path = sys.argv[2] if len(sys.argv) > 2 else ""
@@ -713,26 +1030,37 @@ def switch_actions():
             print(f">> Lỗi khi tải xuống bằng gdown: {e}")
             sys.exit(1)
     else:
-        print(f"Lỗi: Không tìm thấy hành động '{action}'.")
-        sys.exit(1)
+        raise InvalidActionError("gdrive", action or "", SUPPORTED_ACTIONS)
 
 
 def main(argv: list[str] | None = None) -> None:
     if argv is not None:
         sys.argv = ["sync_to_gdrive.py", *argv]
 
-    print("Kiểm tra các tham số đầu vào...")
-
     if len(sys.argv) < 2:
-        print("Cú pháp: mod gdrive <action> ...")
-        sys.exit(1)
+        raise MissingActionError("gdrive", SUPPORTED_ACTIONS)
+
+    action = sys.argv[1]
+    if action in SUPPORTED_ACTIONS and action not in (
+        GDRIVE_ACTION_BACKUP_DATA,
+        GDRIVE_ACTION_GUIDE,
+        GDRIVE_ACTION_SETUP,
+        GDRIVE_ACTION_REMOTE,
+    ):
+        print("Kiểm tra các tham số đầu vào...")
 
     try:
         switch_actions()
     except KeyboardInterrupt:
+        if action in (GDRIVE_ACTION_BACKUP_DATA, GDRIVE_ACTION_SETUP):
+            print("\n\nTiến trình Google Drive đã bị ngắt (KeyboardInterrupt).")
+            sys.exit(130)
         print("\n\nTiến trình đồng bộ Google Drive đã bị ngắt (KeyboardInterrupt).")
         sys.exit(0)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (InvalidActionError, MissingActionError) as exc:
+        handle_cli_error(exc)
